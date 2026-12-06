@@ -4,7 +4,7 @@
 
 **GDSEMR-DEXA-2026** is a medical DEXA (Dual-Energy X-ray Absorptiometry) bone density scan analysis and insurance validation system. It reads GE Lunar DPX DICOM secondary-capture reports (DICOM only; no OCR, no PDF), validates data against Korean insurance (심평원) coverage guidelines, and generates clinical reports for EMR integration.
 
-**Main Goal**: Prevent insurance claim denials by validating bone density results comply with WHO diagnostic criteria and denosmab therapy schedules.
+**Main Goal**: Prevent insurance claim denials by validating bone density results comply with WHO diagnostic criteria and denosumab therapy schedules.
 
 ## Architecture
 
@@ -92,11 +92,11 @@ run-web.bat            # Windows
 
 ### Lumbar Spine (L1–L4) Validation
 1. **Minimum 2 valid segments** required; if 3+ excluded, entire lumbar result cannot be used
-2. **No arbitrary selection**: Cannot pick only low T-scores; must use consecutive segments
+2. **No arbitrary selection**: Cannot pick only low T-scores. Per HIRA Notice 2025-132 the result is the mean T-score of all valid segments (≥2, non-consecutive allowed); the device's consecutive-segment composite row is attached as reference
 3. **Exclusion allowed when**:
    - Adjacent segment T-score difference ≥ 1.0
    - Clinical reason documented (degenerative change, fracture, hardware/artifact)
-4. **Valid combinations**: L1-L4, L1-L3, L2-L4, L3-L4 depending on exclusions
+4. **Device composite rows** (reference only): L1-L4, L1-L3, L2-L4, L3-L4 depending on exclusions
 
 ### Femur Measurement
 - **Criterion site**: Total or Neck (whichever is lower) — Ward's and Trochanter alone are not acceptable
@@ -106,7 +106,7 @@ run-web.bat            # Windows
 - **Osteopenia**: -2.5 < T-score < -1.0
 - **Osteoporosis**: T-score ≤ -2.5
 
-### Denosmab Therapy Rules
+### Denosumab Therapy Rules
 - **Injection interval**: 6-month (180-day) spacing; early injection = claim denial
 - **Follow-up scan**: Min 1 year (365 days) after initial treatment, min 6 months after last injection
 - **Insurance decision**: Based on T-score at follow-up, determines coverage continuation or full patient cost
@@ -125,28 +125,18 @@ run-web.bat            # Windows
 - **Module configs**: `gdsemr-*/build.gradle.kts`
 - **Database file**: `gdsemr-app/gdsemr_dexa.db`
 - **Test data**: set `GDSEMR_SAMPLE_DIR` to a folder with local DICOM samples (untracked; contains identifiable patient data, never commit). Tests tagged `local-samples` are skipped when it is unset
-- **Documentation**: `CLAUDE.md` (this file), `docs/RULES.md` (rule register), `docs/archive/` (OCR-era records)
+- **Documentation**: `CLAUDE.md` (this file), `docs/PLAN.md` (delivery plan), `docs/RULES.md` (rule register), `docs/archive/` (OCR-era records)
 
 ## Development Phases
 
-1. **Phase 1** (DICOM parsing & table reading)
-   - DICOM header extraction (done)
-   - Pixel glyph-matching table reader (implemented; verified on 2 samples, 2 protocols pending)
-   - Structured JSON schema output
+Full plan, gap list and milestones: `docs/PLAN.md` (evaluated 2026-12-06). Summary:
 
-2. **Phase 2** (Clinical reading & rule engine)
-   - WHO diagnostic classifier
-   - Lumbar spine exclusion logic
-   - Denosmab therapy checker
-
-3. **Phase 3** (Report generation & EMR integration)
-   - Standard report template engine
-   - REST API / UI component design
-   - EMR data model mapping
-
-4. **Phase 4** (Regression testing & validation)
-   - Multi-PDF test suite (edge cases, claim denials)
-   - Integration tests with real exam data
+- **Done**: DICOM header + glyph table reader (1 layout), rule engines (provisional), SQLite storage, web SPA, JavaFX app
+- **Milestone A (next, pilot safety)**: synthetic parser fixture so parser tests run without patient data; web authentication; early-reason input in UI; "not physician-signed" banner; doc fixes
+- **Milestone B**: physician sign-off of `docs/RULES.md`; `MenopausalStatus` enum; open questions (age 18/20, 180 days vs 6 months)
+- **Milestone C**: remaining protocols (spine-only, femur-only), regression corpus
+- **Milestone D**: EMR integration (replace stub), signed report template, JSON export
+- **Milestone E**: backup, releases, JavaFX keep/retire decision
 
 ## Special Considerations
 
@@ -170,9 +160,9 @@ run-web.bat            # Windows
 2. **New insurance rules**: Add method to `DxaInterpretationEngine` or create/update `*RuleEngine` class
 3. **Database schema**: Update via `DatabaseManager` and add migration in test fixtures
 4. **UI feedback**: Hook into `DexaMainView` event handlers; use `EmrIntegrationService` stub for API stubs
-5. **Testing DICOM**: Drop into `DEXA_pdf_data/` and reference in `DicomExtractionTest`
+5. **Testing DICOM**: Point `GDSEMR_SAMPLE_DIR` at local samples (never commit them); tests tagged `local-samples`
 
 ---
 
-**Last Updated**: 2026-12-03  
+**Last Updated**: 2026-12-06  
 **Language**: Java 25 | **Build**: Gradle | **UI**: JavaFX 21
