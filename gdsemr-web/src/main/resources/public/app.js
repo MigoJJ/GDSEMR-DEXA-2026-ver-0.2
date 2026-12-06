@@ -577,16 +577,32 @@
   }
 
   // Copy Draft Report to Clipboard
-  function copyDraftReport() {
-    if (!draftReportText.value) return;
-    navigator.clipboard.writeText(draftReportText.value).then(() => {
-      showToast('골밀도 판독 소견서가 클립보드에 복사되었습니다.');
-    }).catch(err => {
-      console.error(err);
-      draftReportText.select();
-      document.execCommand('copy');
-      showToast('소견서를 복사했습니다.');
-    });
+  async function copyDraftReport() {
+    if (!draftReportText.value) {
+      showToast('복사할 소견서 내용이 없습니다.');
+      return;
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(draftReportText.value);
+        showToast('골밀도 판독 소견서가 클립보드에 복사되었습니다.');
+        return;
+      }
+    } catch (err) {
+      console.warn('Clipboard API 복사 실패:', err);
+    }
+
+    draftReportText.focus();
+    draftReportText.select();
+    try {
+      if (document.execCommand('copy')) {
+        showToast('골밀도 판독 소견서가 클립보드에 복사되었습니다.');
+        return;
+      }
+    } catch (err) {
+      console.warn('대체 복사 실패:', err);
+    }
+    showToast('자동 복사에 실패했습니다. 선택된 소견서를 Ctrl+C로 복사해 주세요.');
   }
 
   // Save to EMR
