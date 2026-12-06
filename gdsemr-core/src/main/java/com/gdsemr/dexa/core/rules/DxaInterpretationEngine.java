@@ -3,6 +3,7 @@ package com.gdsemr.dexa.core.rules;
 import com.gdsemr.dexa.core.model.*;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -206,6 +207,37 @@ public class DxaInterpretationEngine {
         sb.append(String.format("검사일자: %-12s 장비/기관: %s (%s) / %s\n",
                 e.getExamDate() != null ? e.getExamDate().toString() : "-",
                 safeStr(e.getEquipmentModel()), safeStr(e.getManufacturer()), safeStr(e.getHospitalName())));
+
+        // Clinical History & Risk Factors
+        List<String> histNotes = new ArrayList<>();
+        String sex = p.getSex() == null ? "" : p.getSex().strip().toUpperCase();
+        boolean isMale = sex.startsWith("M") || sex.equals("남") || sex.equals("남성");
+
+        if (isMale) {
+            histNotes.add("성별 구분: 남성 (폐경 해당 없음; 연령 기준 T/Z score 판정)");
+        } else {
+            if (p.getPostmenopausal() != null) {
+                histNotes.add("폐경 상태: " + (p.getPostmenopausal() ? "폐경 후 (Postmenopausal)" : "폐경 전 (Premenopausal)"));
+            } else if (p.getAgeYears() != null && p.getAgeYears() < 40.0) {
+                histNotes.add("폐경 상태: 40세 미만 (폐경 전 기준 적용)");
+            } else if (p.getSex() != null && (p.getSex().startsWith("F") || p.getSex().equals("여"))) {
+                histNotes.add("폐경 상태: 미입력 (의사 확인 필요)");
+            }
+            if (p.isBilateralOophorectomy()) histNotes.add("양측 난소 적출(BSO): 있음 (수술적 폐경 인정)");
+            if (p.isTahOperation()) histNotes.add("자궁적출술(TAH): 시행");
+        }
+        if (p.isFractureHistory()) histNotes.add("골절 기왕력: 있음 (골절 위험 고려)");
+        if (p.isOnHrt()) histNotes.add("호르몬 대체요법(HRT): 복용 중");
+        if (p.isKidneyStone()) histNotes.add("신장결석 병력: 있음 (칼슘제 투여 시 주의)");
+
+        if (!histNotes.isEmpty()) {
+            sb.append("--------------------------------------------------------------------\n");
+            sb.append("[임상 정보 및 위험 요인]\n");
+            for (String note : histNotes) {
+                sb.append("▶ ").append(note).append("\n");
+            }
+        }
+
         sb.append("--------------------------------------------------------------------\n");
         sb.append("[1. 측정 부위별 세부 수치]\n");
 
@@ -215,10 +247,20 @@ public class DxaInterpretationEngine {
         for (SpineVertebra v : SpineVertebra.allLevels()) {
             BoneScore s = spine.getVertebraScore(v);
             if (s != null) {
-                sb.append(String.format("   - %-4s : BMD %-6.3f g/cm²  |  T-score %-5.1f  |  Z-score %-5.1f\n",
+                boolean isExcl = l.getExcludedVertebrae() != null && l.getExcludedVertebrae().contains(v);
+                String exclNote = "";
+                if (isExcl) {
+                    LumbarClinicalFlag flag = l.getExclusionFlags() != null ? l.getExclusionFlags().get(v) : null;
+                    String reasonText = flag != null && flag.getDetail() != null && !flag.getDetail().isBlank()
+                            ? flag.getDetail()
+                            : (flag != null && flag.getReason() != null ? flag.getReason().getDescription() : "배제됨");
+                    exclNote = String.format(" [배제: %s]", reasonText);
+                }
+                sb.append(String.format("   - %-4s : BMD %-6.3f g/cm²  |  T-score %-5.1f  |  Z-score %-5.1f%s\n",
                         v.getLabel(), s.getBmd() != null ? s.getBmd() : 0.0,
                         s.getTScore() != null ? s.getTScore() : 0.0,
-                        s.getZScore() != null ? s.getZScore() : 0.0));
+                        s.getZScore() != null ? s.getZScore() : 0.0,
+                        exclNote));
             }
         }
         if (l.getSelectedScore() != null) {
@@ -308,10 +350,19 @@ public class DxaInterpretationEngine {
                     diag.isHiraReimbursementEligible() ? "보험 급여 인정 (T-score ≤ -2.5)" : "선별/비급여 대상 (T-score > -2.5)"));
         }
 
-        if (d != null && d.getTimelineSummary() != null && !d.getTimelineSummary().isEmpty()) {
+        if (d != null && (d.getLastAdministrationDate() != null || (d.getTimelineSummary() != null && !d.getTimelineSummary().isEmpty()))) {
             sb.append("--------------------------------------------------------------------\n");
             sb.append("[4. 데노수맙(프롤리아) 및 추적검사 주기 점검]\n");
-            sb.append("▶ ").append(d.getTimelineSummary()).append("\n");
+            if (d.getLastAdministrationDate() != null) {
+                sb.append(String.format("▶ 직전 투여일: %s (경과일수: %d일)\n",
+                        d.getLastAdministrationDate(), d.getDaysSinceLastAdministration() != null ? d.getDaysSinceLastAdministration() : 0));
+            }
+            if (d.getNextEligibleAdministrationDate() != null) {
+                sb.append(String.format("▶ 차기 투여 권고일 (180일 주기): %s\n", d.getNextEligibleAdministrationDate()));
+            }
+            if (d.getTimelineSummary() != null && !d.getTimelineSummary().isEmpty()) {
+                sb.append("▶ 투여 일정 요약: ").append(d.getTimelineSummary()).append("\n");
+            }
             for (String alert : d.getAlerts()) {
                 sb.append("   ! ").append(alert).append("\n");
             }

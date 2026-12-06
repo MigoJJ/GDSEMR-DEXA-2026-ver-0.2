@@ -1,5 +1,6 @@
 package com.gdsemr.dexa.web;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -42,6 +43,7 @@ public class DexaWebServer {
 
         ObjectMapper objectMapper = new ObjectMapper()
                 .registerModule(new JavaTimeModule())
+                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
                 .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
         this.app = Javalin.create(config -> {
@@ -52,6 +54,12 @@ public class DexaWebServer {
                 staticFiles.location = Location.CLASSPATH;
             });
             config.http.defaultContentType = "application/json";
+        });
+
+        this.app.before(ctx -> {
+            ctx.header("Cache-Control", "no-cache, no-store, must-revalidate");
+            ctx.header("Pragma", "no-cache");
+            ctx.header("Expires", "0");
         });
 
         setupRoutes();

@@ -266,7 +266,7 @@ body {
   border-radius: 6px;
   padding: 8px 12px;
   display: grid;
-  grid-template-columns: 60px 1.2fr 80px 1.4fr 1.6fr;
+  grid-template-columns: 45px auto 65px minmax(130px, 1.2fr) minmax(130px, 1.5fr);
   align-items: center;
   gap: 10px;
 }
@@ -284,8 +284,40 @@ body {
 }
 
 .v-scores {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-family: var(--font-mono);
   font-size: 12px;
+  white-space: nowrap;
+}
+
+.score-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.score-t {
+  background-color: #ebf8ff;
+  color: #2b6cb0;
+  border: 1px solid #bee3f8;
+}
+
+.score-t-danger {
+  background-color: #fff5f5;
+  color: #c53030;
+  border-color: #feb2b2;
+}
+
+.score-z {
+  background-color: #edf2f7;
+  color: #4a5568;
+  border: 1px solid #e2e8f0;
 }
 
 .v-checkbox {

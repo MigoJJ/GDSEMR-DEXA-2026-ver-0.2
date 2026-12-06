@@ -1,5 +1,8 @@
 package com.gdsemr.dexa.core.model;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -11,9 +14,17 @@ public class BoneScore {
     private String region;
     private Double bmd; // g/cm²
     private Double youngAdultPercent; // %
+
+    @JsonProperty("tScore")
+    @JsonAlias({"tscore", "t_score"})
     private Double tScore;
+
     private Double ageMatchedPercent; // %
+
+    @JsonProperty("zScore")
+    @JsonAlias({"zscore", "z_score"})
     private Double zScore;
+
     private ConfidenceLevel confidenceLevel = ConfidenceLevel.HIGH;
     private List<String> parsingNotes = new ArrayList<>();
 
@@ -58,10 +69,12 @@ public class BoneScore {
         this.youngAdultPercent = youngAdultPercent;
     }
 
+    @JsonProperty("tScore")
     public Double getTScore() {
         return tScore;
     }
 
+    @JsonProperty("tScore")
     public void setTScore(Double tScore) {
         this.tScore = tScore;
     }
@@ -74,10 +87,12 @@ public class BoneScore {
         this.ageMatchedPercent = ageMatchedPercent;
     }
 
+    @JsonProperty("zScore")
     public Double getZScore() {
         return zScore;
     }
 
+    @JsonProperty("zScore")
     public void setZScore(Double zScore) {
         this.zScore = zScore;
     }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>GDSEMR-DEXA-2026 : DEXA 판독 및 급여 적정성 검증 시스템</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261206_02">
 </head>
 <body>
   <!-- Top Navigation Header -->
@@ -17,6 +17,7 @@
       </div>
     </div>
     <div class="header-actions">
+      <button id="btnNewPatient" class="btn btn-secondary" title="신규 환자 - 화면 초기화 및 새 DICOM 검사지 준비">👤 New Patient</button>
       <button id="btnCriteria" class="btn btn-secondary">📖 판독기준</button>
       <label class="btn btn-primary file-upload-label">
         📂 DICOM 선택
@@ -89,6 +90,7 @@
               <option value="">미입력 (의사 확인 필요)</option>
               <option value="true">폐경 후 (Postmenopausal)</option>
               <option value="false">폐경 전 (Premenopausal)</option>
+              <option value="na">해당 없음 (남성 / N/A)</option>
             </select>
           </div>
           <div class="history-item checkbox-item">
@@ -99,6 +101,12 @@
           </div>
           <div class="history-item checkbox-item">
             <label><input type="checkbox" id="chkHrt"> 호르몬 대체요법(HRT)</label>
+          </div>
+          <div class="history-item checkbox-item">
+            <label><input type="checkbox" id="chkKidneyStone"> 신장결석 병력</label>
+          </div>
+          <div class="history-item checkbox-item">
+            <label><input type="checkbox" id="chkTah"> 자궁적출술 (TAH)</label>
           </div>
           <div class="history-item">
             <label for="inputLastDenosumab">이전 데노수맙 투여일</label>
@@ -179,6 +187,6 @@
   <!-- Toast Notification -->
   <div id="toastNotification" class="toast" style="display:none;"></div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=20261206_02"></script>
 </body>
 </html>

@@ -119,6 +119,9 @@ public class DexaMainView extends BorderPane {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
+        Button newPatientBtn = new Button("👤 New Patient");
+        newPatientBtn.setOnAction(e -> handleNewPatient());
+
         Button criteriaBtn = new Button("📖 판독기준");
         criteriaBtn.setOnAction(e -> handleOpenDiagnosticCriteria());
 
@@ -139,7 +142,7 @@ public class DexaMainView extends BorderPane {
         saveEmrBtn.getStyleClass().add("save-action");
         saveEmrBtn.setOnAction(e -> handleSaveToEmr());
 
-        toolBar.getChildren().addAll(title, subtitle, spacer, criteriaBtn, openPdfBtn, reloadYayBtn, copyReportBtn, saveEmrBtn);
+        toolBar.getChildren().addAll(title, subtitle, spacer, newPatientBtn, criteriaBtn, openPdfBtn, reloadYayBtn, copyReportBtn, saveEmrBtn);
 
         // Patient / Exam Banner
         HBox banner = new HBox(20);
@@ -212,7 +215,9 @@ public class DexaMainView extends BorderPane {
             name.setStyle("-fx-font-weight: bold;");
 
             Label valuesLabel = new Label("BMD: - | T: - | Z: -");
-            valuesLabel.setPrefWidth(210);
+            valuesLabel.setPrefWidth(250);
+            valuesLabel.setMinWidth(250);
+            valuesLabel.setStyle("-fx-font-family: monospace;");
 
             CheckBox excludeBox = new CheckBox("배제");
             spineExcludeBoxes.put(v, excludeBox);
@@ -307,11 +312,15 @@ public class DexaMainView extends BorderPane {
     private void resetClinicalHistoryInputs() {
         menopauseBox.setSelected(false);
         menopauseBox.setIndeterminate(true);
+        menopauseBox.setDisable(false);
+        menopauseBox.setText("폐경 여부 (체크: 폐경 있음 / 해제: 없음 / 불확정: 미입력)");
         fractureBox.setSelected(false);
         kidneyStoneBox.setSelected(false);
         tahBox.setSelected(false);
+        tahBox.setDisable(false);
         hrtBox.setSelected(false);
         oophorectomyBox.setSelected(false);
+        oophorectomyBox.setDisable(false);
     }
 
     private Node createDenosumabSection() {
@@ -327,6 +336,7 @@ public class DexaMainView extends BorderPane {
         Label dateLabel = new Label("직전 투여일:");
         lastDenosumabDatePicker = new DatePicker();
         lastDenosumabDatePicker.setOnAction(e -> triggerLiveReInterpretation());
+        lastDenosumabDatePicker.valueProperty().addListener((obs, oldV, newV) -> triggerLiveReInterpretation());
 
         Button addDoseBtn = new Button("투여 이력 등록");
         addDoseBtn.setOnAction(e -> handleAddDenosumabDose());
@@ -706,6 +716,99 @@ public class DexaMainView extends BorderPane {
         return dir == null ? null : new File(dir, name);
     }
 
+    public void handleNewPatient() {
+        this.currentScanData = null;
+        this.currentDiagnosis = null;
+        this.showWarningOnNextInterpret = false;
+
+        // Reset Header Banner
+        if (patientNameLabel != null) patientNameLabel.setText("환자명: -");
+        if (patientIdLabel != null) patientIdLabel.setText("등록번호: -");
+        if (patientMetaLabel != null) patientMetaLabel.setText("성별/연령/신체: -");
+        if (examMetaLabel != null) examMetaLabel.setText("검사일자/장비: -");
+
+        // Reset Clinical History
+        resetClinicalHistoryInputs();
+
+        // Reset Spine individual rows
+        if (spineRowsBox != null) {
+            for (Node node : spineRowsBox.getChildren()) {
+                if (node instanceof HBox row && row.getChildren().size() > 1) {
+                    if (row.getChildren().get(1) instanceof Label valLabel) {
+                        valLabel.setText("BMD: - | T: - | Z: -");
+                    }
+                }
+            }
+        }
+        for (SpineVertebra v : SpineVertebra.allLevels()) {
+            CheckBox cb = spineExcludeBoxes.get(v);
+            if (cb != null) {
+                cb.setSelected(false);
+            }
+            ComboBox<LumbarExclusionReason> combo = spineReasonCombos.get(v);
+            if (combo != null) {
+                combo.setValue(LumbarExclusionReason.DEGENERATIVE_CHANGE);
+                combo.setDisable(true);
+            }
+        }
+        if (spineResultSummaryLabel != null) {
+            spineResultSummaryLabel.setText("요추 선택 조합: -");
+            spineResultSummaryLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2d3748;");
+        }
+        if (spineAuditAlertLabel != null) {
+            spineAuditAlertLabel.setText("심평원 심사 지침 검토 대기");
+            spineAuditAlertLabel.setStyle("-fx-padding: 6; -fx-background-color: #ebf8ff; -fx-text-fill: #2b6cb0; -fx-background-radius: 4;");
+        }
+
+        // Reset Femur rows
+        if (femurRowsBox != null) {
+            femurRowsBox.getChildren().clear();
+        }
+        if (femurResultSummaryLabel != null) {
+            femurResultSummaryLabel.setText("대퇴골 판정 기준: -");
+            femurResultSummaryLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #2d3748;");
+        }
+
+        // Reset Denosumab section
+        if (lastDenosumabDatePicker != null) {
+            lastDenosumabDatePicker.setValue(null);
+        }
+        if (denosumabStatusLabel != null) {
+            denosumabStatusLabel.setText("투여 주기: 미등록");
+            denosumabStatusLabel.setStyle("");
+        }
+        if (dxaFollowUpStatusLabel != null) {
+            dxaFollowUpStatusLabel.setText("DXA 추적검사 적정 시점: -");
+            dxaFollowUpStatusLabel.setStyle("");
+        }
+
+        // Reset Badges & Summaries
+        if (whoDiagnosisBadge != null) {
+            whoDiagnosisBadge.setText("WHO 분류: -");
+            whoDiagnosisBadge.setStyle("-fx-background-color: #e2e8f0; -fx-padding: 6 12; -fx-font-weight: bold; -fx-background-radius: 12;");
+        }
+        if (reimbursementBadge != null) {
+            reimbursementBadge.setText("급여 인정 여부: -");
+            reimbursementBadge.setStyle("-fx-background-color: #e2e8f0; -fx-padding: 6 12; -fx-font-weight: bold; -fx-background-radius: 12;");
+        }
+        if (worstRegionLabel != null) {
+            worstRegionLabel.setText("최저 부위: -");
+        }
+        if (worstTScoreLabel != null) {
+            worstTScoreLabel.setText("최저 T-score: -");
+        }
+
+        // Reset Report Area
+        if (reportTextArea != null) {
+            reportTextArea.clear();
+        }
+
+        // Status bar
+        if (statusLabel != null) {
+            statusLabel.setText("신규 환자 준비 완료. 새 DICOM 검사지를 선택하세요.");
+        }
+    }
+
     private void handleOpenFile() {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("DEXA 검사 결과지(DICOM) 선택");
@@ -753,6 +856,25 @@ public class DexaMainView extends BorderPane {
                 e.getEquipmentModel() != null ? e.getEquipmentModel() : "-",
                 e.getHospitalName() != null ? e.getHospitalName() : "-"));
 
+        // Adapt clinical history controls for male patients
+        String sex = p.getSex() == null ? "" : p.getSex().strip().toUpperCase();
+        boolean isMale = sex.startsWith("M") || sex.equals("남") || sex.equals("남성");
+        if (isMale) {
+            menopauseBox.setSelected(false);
+            menopauseBox.setIndeterminate(false);
+            menopauseBox.setDisable(true);
+            menopauseBox.setText("폐경 여부: 해당 없음 (남성)");
+            tahBox.setSelected(false);
+            tahBox.setDisable(true);
+            oophorectomyBox.setSelected(false);
+            oophorectomyBox.setDisable(true);
+        } else {
+            menopauseBox.setDisable(false);
+            menopauseBox.setText("폐경 여부 (체크: 폐경 있음 / 해제: 없음 / 불확정: 미입력)");
+            tahBox.setDisable(false);
+            oophorectomyBox.setDisable(false);
+        }
+
         // Update Spine individual rows
         LumbarSpineData spine = currentScanData.getLumbarSpine();
         int idx = 0;
@@ -798,7 +920,7 @@ public class DexaMainView extends BorderPane {
         HBox row = new HBox(15);
         row.setAlignment(Pos.CENTER_LEFT);
         Label name = new Label(String.format("%-6s", reg));
-        name.setStyle("-fx-font-weight: bold; -fx-pref-width: 50;");
+        name.setStyle("-fx-font-weight: bold; -fx-pref-width: 60;");
 
         Label val;
         if (score != null) {
@@ -806,6 +928,7 @@ public class DexaMainView extends BorderPane {
                     score.getBmd() != null ? score.getBmd() : 0.0,
                     score.getTScore() != null ? score.getTScore() : 0.0,
                     score.getZScore() != null ? score.getZScore() : 0.0));
+            val.setStyle("-fx-font-family: monospace; -fx-font-weight: bold;");
         } else {
             val = new Label("측정치 없음");
         }

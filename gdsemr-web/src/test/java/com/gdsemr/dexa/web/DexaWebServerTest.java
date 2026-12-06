@@ -78,6 +78,8 @@ class DexaWebServerTest {
         assertThat(resp.statusCode()).isEqualTo(200);
         assertThat(resp.body()).contains("GDSEMR-DEXA-2026");
         assertThat(resp.body()).contains("공고 제2025-132호");
+        assertThat(resp.body()).contains("btnNewPatient");
+        assertThat(resp.body()).contains("New Patient");
     }
 
     @Test

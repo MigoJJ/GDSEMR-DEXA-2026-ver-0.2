@@ -1,15 +1,19 @@
 package com.gdsemr.dexa.core.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 import java.util.Objects;
 
 /**
  * Clinical flag or rationale assigned to a lumbar vertebra for inclusion/exclusion.
  */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class LumbarClinicalFlag {
     private SpineVertebra vertebra;
     private LumbarExclusionReason reason;
     private String detail;
-    private boolean userSpecified;
+    private boolean userSpecified = true;
+    private boolean excluded = true;
 
     public LumbarClinicalFlag() {
     }
@@ -19,6 +23,15 @@ public class LumbarClinicalFlag {
         this.reason = reason;
         this.detail = detail;
         this.userSpecified = userSpecified;
+        this.excluded = true;
+    }
+
+    public boolean isExcluded() {
+        return excluded;
+    }
+
+    public void setExcluded(boolean excluded) {
+        this.excluded = excluded;
     }
 
     public SpineVertebra getVertebra() {

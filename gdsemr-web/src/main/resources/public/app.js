@@ -12,6 +12,7 @@
   // DOM Elements
   const fileInput = document.getElementById('fileInput');
   const dropZone = document.getElementById('dropZone');
+  const btnNewPatient = document.getElementById('btnNewPatient');
   const btnCriteria = document.getElementById('btnCriteria');
   const btnCopyReport = document.getElementById('btnCopyReport');
   const btnCopyReportInner = document.getElementById('btnCopyReportInner');
@@ -35,6 +36,8 @@
   const chkOophorectomy = document.getElementById('chkOophorectomy');
   const chkFracture = document.getElementById('chkFracture');
   const chkHrt = document.getElementById('chkHrt');
+  const chkKidneyStone = document.getElementById('chkKidneyStone');
+  const chkTah = document.getElementById('chkTah');
   const inputLastDenosumab = document.getElementById('inputLastDenosumab');
 
   // Badges & Report
@@ -89,15 +92,24 @@
     });
     dropZone.addEventListener('click', () => fileInput.click());
 
+    // New Patient & Actions
+    if (btnNewPatient) {
+      btnNewPatient.addEventListener('click', resetForNewPatient);
+    }
+
     // Copy & Save
     btnCopyReport.addEventListener('click', copyDraftReport);
     btnCopyReportInner.addEventListener('click', copyDraftReport);
     btnSaveEmr.addEventListener('click', saveToEmr);
 
-    // Clinical Inputs change
-    [selPostmenopausal, chkOophorectomy, chkFracture, chkHrt, inputLastDenosumab].forEach(el => {
-      el.addEventListener('change', triggerLiveReinterpretation);
+    // Clinical Inputs change & immediate auto-update
+    [selPostmenopausal, chkOophorectomy, chkFracture, chkHrt, chkKidneyStone, chkTah].forEach(el => {
+      if (el) el.addEventListener('change', triggerLiveReinterpretation);
     });
+    if (inputLastDenosumab) {
+      inputLastDenosumab.addEventListener('change', triggerLiveReinterpretation);
+      inputLastDenosumab.addEventListener('input', triggerLiveReinterpretation);
+    }
 
     // Criteria Modal
     btnCriteria.addEventListener('click', openCriteriaModal);
@@ -107,6 +119,71 @@
     tabEn.addEventListener('click', () => switchCriteriaTab('en'));
     btnCopyCriteria.addEventListener('click', copyCriteria);
     btnDownloadCriteria.addEventListener('click', downloadCriteria);
+  }
+
+  // Clear all and prepare for a new DICOM image
+  function resetForNewPatient() {
+    currentScanData = null;
+    currentDiagnosis = null;
+
+    // Reset file input
+    fileInput.value = '';
+
+    // Show drop zone
+    dropZone.style.display = 'block';
+
+    // Disable action buttons
+    btnCopyReport.disabled = true;
+    btnSaveEmr.disabled = true;
+
+    // Reset banner
+    metaPatientName.textContent = '-';
+    metaPatientId.textContent = '-';
+    metaSexAge.textContent = '-';
+    metaBody.textContent = '-';
+    metaExamDate.textContent = '-';
+    metaEquipment.textContent = '-';
+    sysStatusText.textContent = '신규 환자 준비 완료. 새 DICOM 검사지를 열어주세요.';
+    sysStatusText.className = 'status-ready';
+
+    // Reset Spine & Femur
+    spineContainer.innerHTML = '<div class="empty-hint">검사지 파일을 불러오면 L1~L4 분절 수치가 표시됩니다.</div>';
+    femurTableBody.innerHTML = '<tr><td colspan="5" class="empty-hint">검사지 파일을 불러오면 대퇴골 수치가 표시됩니다.</td></tr>';
+
+    // Reset Clinical Inputs
+    selPostmenopausal.value = '';
+    selPostmenopausal.disabled = false;
+    chkOophorectomy.checked = false;
+    chkOophorectomy.disabled = false;
+    chkFracture.checked = false;
+    chkHrt.checked = false;
+    if (chkKidneyStone) chkKidneyStone.checked = false;
+    if (chkTah) {
+      chkTah.checked = false;
+      chkTah.disabled = false;
+    }
+    if (inputLastDenosumab) inputLastDenosumab.value = '';
+
+    // Reset Badges & Summaries
+    cardWho.className = 'badge-card';
+    valWhoClassification.textContent = '미산정';
+    valWorstScoreDetail.textContent = 'Worst T: -';
+
+    cardReimbursement.className = 'badge-card';
+    valReimbursement.textContent = '판정보류';
+    valReimbursementSub.textContent = 'T ≤ -2.5 기준';
+
+    cardSpineSummary.className = 'badge-card';
+    valSpineSummary.textContent = 'L1~L4 평균';
+    valSpineCompositeRef.textContent = '장비 복합행: -';
+
+    auditAlertBox.style.display = 'none';
+    auditAlertList.innerHTML = '';
+
+    clinicalSummaryList.innerHTML = '<li class="empty-hint">검사지 파싱 후 실시간 소견이 생성됩니다.</li>';
+    draftReportText.value = '';
+
+    showToast('신규 환자 준비 완료: 모든 항목이 초기화되었습니다.');
   }
 
   function handleFileSelect(e) {
@@ -178,13 +255,35 @@
 
   function populateClinicalInputs(patient) {
     if (!patient) return;
-    if (patient.postmenopausal === true) selPostmenopausal.value = 'true';
-    else if (patient.postmenopausal === false) selPostmenopausal.value = 'false';
-    else selPostmenopausal.value = '';
 
-    chkOophorectomy.checked = !!patient.bilateralOophorectomy;
+    const sex = (patient.sex || '').trim().toUpperCase();
+    const isMale = sex.startsWith('M') || sex === '남' || sex === '남성';
+
+    if (isMale) {
+      selPostmenopausal.value = 'na';
+      selPostmenopausal.disabled = true;
+      chkOophorectomy.checked = false;
+      chkOophorectomy.disabled = true;
+      if (chkTah) {
+        chkTah.checked = false;
+        chkTah.disabled = true;
+      }
+    } else {
+      selPostmenopausal.disabled = false;
+      chkOophorectomy.disabled = false;
+      if (chkTah) chkTah.disabled = false;
+
+      if (patient.postmenopausal === true) selPostmenopausal.value = 'true';
+      else if (patient.postmenopausal === false) selPostmenopausal.value = 'false';
+      else selPostmenopausal.value = '';
+
+      chkOophorectomy.checked = !!patient.bilateralOophorectomy;
+      if (chkTah) chkTah.checked = !!patient.tahOperation;
+    }
+
     chkFracture.checked = !!patient.fractureHistory;
     chkHrt.checked = !!patient.onHrt;
+    if (chkKidneyStone) chkKidneyStone.checked = !!patient.kidneyStone;
   }
 
   // Render AP Spine L1-L4 Cards
@@ -202,13 +301,23 @@
       card.className = 'vertebra-card';
       card.id = `card_${lvl}`;
 
-      const bmdStr = (score && score.bmd != null) ? score.bmd.toFixed(3) : '-';
-      const tStr = (score && score.tScore != null) ? score.tScore.toFixed(1) : '-';
-      const zStr = (score && score.zScore != null) ? score.zScore.toFixed(1) : '-';
+      const bmdVal = (score && score.bmd != null) ? score.bmd : null;
+      const tVal = score ? (score.tScore ?? score.tscore) : null;
+      const zVal = score ? (score.zScore ?? score.zscore) : null;
+
+      const bmdStr = (bmdVal != null) ? bmdVal.toFixed(3) : '-';
+      const tStr = (tVal != null) ? tVal.toFixed(1) : '-';
+      const zStr = (zVal != null) ? zVal.toFixed(1) : '-';
+
+      const tClass = (tVal != null && tVal <= -2.5) ? 'score-pill score-t score-t-danger' : 'score-pill score-t';
 
       card.innerHTML = `
         <div class="v-label">${lvl}</div>
-        <div class="v-scores">BMD <b>${bmdStr}</b> | T <b>${tStr}</b> | Z <b>${zStr}</b></div>
+        <div class="v-scores">
+          <span>BMD <b>${bmdStr}</b></span>
+          <span class="${tClass}">T: <b>${tStr}</b></span>
+          <span class="score-pill score-z">Z: <b>${zStr}</b></span>
+        </div>
         <label class="v-checkbox">
           <input type="checkbox" id="chkExcl_${lvl}"> 배제
         </label>
@@ -228,11 +337,22 @@
       chk.addEventListener('change', () => {
         sel.disabled = !chk.checked;
         txt.disabled = !chk.checked;
+        if (chk.checked) {
+          if (!txt.value.trim()) {
+            const opt = sel.options[sel.selectedIndex];
+            txt.value = opt ? opt.textContent : '퇴행성 변화';
+          }
+        }
         card.classList.toggle('excluded', chk.checked);
         triggerLiveReinterpretation();
       });
 
-      sel.addEventListener('change', triggerLiveReinterpretation);
+      sel.addEventListener('change', () => {
+        const opt = sel.options[sel.selectedIndex];
+        txt.value = opt ? opt.textContent : '';
+        triggerLiveReinterpretation();
+      });
+
       txt.addEventListener('input', debounce(triggerLiveReinterpretation, 300));
     });
   }
@@ -258,16 +378,22 @@
       const tr = document.createElement('tr');
       if (r.std) tr.classList.add('standard-diagnostic');
 
-      const bmd = (score && score.bmd != null) ? score.bmd.toFixed(3) : '-';
-      const t = (score && score.tScore != null) ? score.tScore.toFixed(1) : '-';
-      const z = (score && score.zScore != null) ? score.zScore.toFixed(1) : '-';
+      const bmdVal = (score && score.bmd != null) ? score.bmd : null;
+      const tVal = score ? (score.tScore ?? score.tscore) : null;
+      const zVal = score ? (score.zScore ?? score.zscore) : null;
+
+      const bmd = (bmdVal != null) ? bmdVal.toFixed(3) : '-';
+      const t = (tVal != null) ? tVal.toFixed(1) : '-';
+      const z = (zVal != null) ? zVal.toFixed(1) : '-';
       const statusText = r.std ? '✅ 공식 진단 부위 (심평원 급여)' : '⚠️ 참고 부위 (단독 진단 불인정)';
+
+      const tClass = (tVal != null && tVal <= -2.5) ? 'score-pill score-t score-t-danger' : 'score-pill score-t';
 
       tr.innerHTML = `
         <td><b>${r.label}</b></td>
         <td>${bmd}</td>
-        <td><b>${t}</b></td>
-        <td>${z}</td>
+        <td><span class="${tClass}">T: <b>${t}</b></span></td>
+        <td><span class="score-pill score-z">Z: <b>${z}</b></span></td>
         <td style="font-size:11.5px; color:${r.std ? '#276749' : '#c05621'};">${statusText}</td>
       `;
       femurTableBody.appendChild(tr);
@@ -287,18 +413,27 @@
     patient.bilateralOophorectomy = chkOophorectomy.checked;
     patient.fractureHistory = chkFracture.checked;
     patient.onHrt = chkHrt.checked;
+    if (chkKidneyStone) patient.kidneyStone = chkKidneyStone.checked;
+    if (chkTah) patient.tahOperation = chkTah.checked;
 
     // Collect clinical flags
     const clinicalFlags = [];
     ['L1', 'L2', 'L3', 'L4'].forEach(lvl => {
       const chk = document.getElementById(`chkExcl_${lvl}`);
       if (chk && chk.checked) {
-        const reason = document.getElementById(`selReason_${lvl}`).value;
-        const detail = document.getElementById(`txtDetail_${lvl}`).value.trim();
+        const sel = document.getElementById(`selReason_${lvl}`);
+        const txt = document.getElementById(`txtDetail_${lvl}`);
+        const reason = sel ? sel.value : 'DEGENERATIVE_CHANGE';
+        let detail = txt ? txt.value.trim() : '';
+        if (!detail && sel && sel.options[sel.selectedIndex]) {
+          detail = sel.options[sel.selectedIndex].textContent;
+        }
+        if (!detail) detail = '퇴행성 변화';
         clinicalFlags.push({
           vertebra: lvl,
           reason: reason,
           detail: detail,
+          userSpecified: true,
           excluded: true
         });
       }
@@ -318,11 +453,17 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      if (!res.ok) throw new Error('판독 갱신 실패');
+      if (!res.ok) {
+        const errText = await res.text();
+        console.error('Interpret API error:', res.status, errText);
+        showToast(`판독 갱신 오류 (${res.status})`);
+        return;
+      }
       currentDiagnosis = await res.json();
       updateDiagnosisView(currentDiagnosis);
     } catch (err) {
-      console.error(err);
+      console.error('Live reinterpretation network error:', err);
+      showToast('서버 연결 오류로 판독을 갱신하지 못했습니다.');
     }
   }
 
@@ -361,10 +502,13 @@
     const lumbar = diag.lumbarEvaluation || {};
     if (lumbar.spineUsable && lumbar.selectedScore) {
       const scope = lumbar.evaluatedScope || 'L1-L4';
-      const meanT = (lumbar.meanTScore != null) ? lumbar.meanTScore.toFixed(1) : (lumbar.selectedScore.tScore ? lumbar.selectedScore.tScore.toFixed(1) : '-');
+      const selScoreT = lumbar.selectedScore ? (lumbar.selectedScore.tScore ?? lumbar.selectedScore.tscore) : null;
+      const meanT = (lumbar.meanTScore != null) ? lumbar.meanTScore.toFixed(1) : (selScoreT != null ? selScoreT.toFixed(1) : '-');
       valSpineSummary.textContent = `${scope} 평균 T: ${meanT}`;
-      if (lumbar.referenceCompositeScore && lumbar.referenceCompositeScore.tScore != null) {
-        valSpineCompositeRef.textContent = `[장비 ${lumbar.selectedCombination || scope}: T ${lumbar.referenceCompositeScore.tScore.toFixed(1)}]`;
+      const refComposite = lumbar.referenceCompositeScore;
+      const compT = refComposite ? (refComposite.tScore ?? refComposite.tscore) : null;
+      if (compT != null) {
+        valSpineCompositeRef.textContent = `[장비 ${lumbar.selectedCombination || scope}: T ${compT.toFixed(1)}]`;
       } else {
         valSpineCompositeRef.textContent = `[장비 복합행 없음: 고시 평균 적용]`;
       }
