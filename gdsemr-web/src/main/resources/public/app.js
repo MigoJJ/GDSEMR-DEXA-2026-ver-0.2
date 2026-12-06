@@ -8,6 +8,7 @@
   let currentScanData = null;
   let currentDiagnosis = null;
   let currentCriteriaLang = 'ko';
+  let criteriaRaw = '';
 
   // DOM Elements
   const fileInput = document.getElementById('fileInput');
@@ -700,31 +701,32 @@
   }
 
   async function loadCriteriaText(lang) {
-    criteriaContent.value = '문서 로딩 중...';
+    criteriaContent.innerHTML = '<div style="text-align:center; padding:30px; color:#718096;">문서 로딩 중...</div>';
     try {
-      const res = await fetch(`/api/dexa/criteria?lang=${lang}`);
-      if (!res.ok) throw new Error('문서를 불러올 수 없습니다.');
-      const text = await res.text();
-      criteriaContent.value = text;
+      const res = await fetch(`/criteria/diagnostic-criteria-${lang}.md`);
+      if (!res.ok) throw new Error('문서를 불러올 수 없습니다 (HTTP ' + res.status + ')');
+      criteriaRaw = await res.text();
+      criteriaContent.innerHTML = renderTreatmentMarkdown(criteriaRaw);
     } catch (err) {
-      criteriaContent.value = `오류: ${err.message}`;
+      criteriaRaw = '';
+      criteriaContent.innerHTML = `<div style="padding:20px; color:#e53e3e;">오류: ${escapeHtml(err.message)}</div>`;
     }
   }
 
   function copyCriteria() {
-    navigator.clipboard.writeText(criteriaContent.value).then(() => {
+    navigator.clipboard.writeText(criteriaRaw).then(() => {
       showToast('판독 기준 전문이 클립보드에 복사되었습니다.');
     });
   }
 
   function downloadCriteria() {
-    const blob = new Blob([criteriaContent.value], { type: 'text/plain;charset=utf-8' });
+    const blob = new Blob([criteriaRaw], { type: 'text/markdown;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `GDSEMR-DEXA-판독기준_${currentCriteriaLang.toUpperCase()}.txt`;
+    a.download = `GDSEMR-DEXA-판독기준_${currentCriteriaLang.toUpperCase()}.md`;
     a.click();
     URL.revokeObjectURL(a.href);
-    showToast('판독 기준 텍스트 파일이 다운로드되었습니다.');
+    showToast('판독 기준 마크다운 파일이 다운로드되었습니다.');
   }
 
   // Indications Checklist Modal Functions
