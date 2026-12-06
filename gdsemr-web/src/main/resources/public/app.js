@@ -14,6 +14,7 @@
   const dropZone = document.getElementById('dropZone');
   const btnNewPatient = document.getElementById('btnNewPatient');
   const btnCriteria = document.getElementById('btnCriteria');
+  const btnPrescriptionAssist = document.getElementById('btnPrescriptionAssist');
   const btnCopyReport = document.getElementById('btnCopyReport');
   const btnCopyReportInner = document.getElementById('btnCopyReportInner');
   const btnSaveEmr = document.getElementById('btnSaveEmr');
@@ -101,6 +102,9 @@
     btnCopyReport.addEventListener('click', copyDraftReport);
     btnCopyReportInner.addEventListener('click', copyDraftReport);
     btnSaveEmr.addEventListener('click', saveToEmr);
+    if (btnPrescriptionAssist) {
+      btnPrescriptionAssist.addEventListener('click', openPrescriptionAssist);
+    }
 
     // Clinical Inputs change & immediate auto-update
     [selPostmenopausal, chkOophorectomy, chkFracture, chkHrt, chkKidneyStone, chkTah].forEach(el => {
@@ -135,6 +139,7 @@
     // Disable action buttons
     btnCopyReport.disabled = true;
     btnSaveEmr.disabled = true;
+    if (btnPrescriptionAssist) btnPrescriptionAssist.disabled = true;
 
     // Reset banner
     metaPatientName.textContent = '-';
@@ -223,6 +228,7 @@
       dropZone.style.display = 'none';
       btnCopyReport.disabled = false;
       btnSaveEmr.disabled = false;
+      if (btnPrescriptionAssist) btnPrescriptionAssist.disabled = false;
       sysStatusText.textContent = `파싱 완료: ${file.name}`;
       showToast(`검사지 로드 완료: ${currentScanData.patient.name || '환자'}`);
     } catch (err) {
@@ -230,6 +236,24 @@
       alert(`오류: ${err.message}`);
       sysStatusText.textContent = `파싱 실패: ${err.message}`;
     }
+  }
+
+  // Open the BTM prescription/clinical-assistance module after DICOM parsing.
+  function openPrescriptionAssist() {
+    if (!currentScanData) {
+      showToast('DICOM을 먼저 선택하고 파싱해 주세요.');
+      return;
+    }
+    const context = {
+      patient: currentScanData.patient || {},
+      exam: {
+        ...(currentScanData.exam || {}),
+        fileName: sysStatusText.textContent.replace(/^파싱 완료:\s*/, '')
+      },
+      source: 'GDSEMR-DEXA-2026-ver-0.2'
+    };
+    localStorage.setItem('dexaTx.dicomContext', JSON.stringify(context));
+    window.open('/btm/index.html', '_blank', 'noopener');
   }
 
   function populatePatientBanner(scanData) {

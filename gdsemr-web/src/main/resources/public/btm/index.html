@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DEXA-Tx | BTM 외래 진료 보조</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="treatment-options.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">DEXA-Tx / BTM CLINICAL ASSIST</p>
+      <h1>골교체표지자 외래 진료 보조</h1>
+    </div>
+    <div class="header-actions">
+      <span class="status-dot"><i></i> 로컬 초안</span>
+      <button class="button secondary" id="loadDemo">데모 환자 불러오기</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <div class="patient-card">
+        <div class="avatar">BT</div>
+        <div>
+          <strong id="sidePatientName">새 환자</strong>
+          <span id="sidePatientMeta">환자정보를 입력하세요</span>
+        </div>
+      </div>
+      <nav class="steps" aria-label="진료 workflow">
+        <button class="step active" data-target="patient"><b>01</b><span>환자정보</span></button>
+        <button class="step" data-target="checklist"><b>02</b><span>검사 전 체크</span></button>
+        <button class="step" data-target="markers"><b>03</b><span>표지자 추천</span></button>
+        <button class="step" data-target="results"><b>04</b><span>결과 비교</span></button>
+        <button class="step" data-target="assessment"><b>05</b><span>임상 workflow</span></button>
+        <button class="step" data-target="record"><b>06</b><span>진료기록 출력</span></button>
+      </nav>
+      <div class="sidebar-note">
+        <strong>DICOM 연계 예정</strong>
+        <p>현재는 수동 입력으로 운영합니다. 이후 DICOM 수신 모듈에서 BMD·환자 식별정보를 연결할 수 있도록 설계했습니다.</p>
+      </div>
+    </aside>
+
+    <section class="content">
+      <div class="notice"><span>임상 보조 도구</span> 자동 결과는 참고용이며 최종 판단은 담당 의사가 확인합니다.</div>
+
+      <section class="panel active" id="patient">
+        <div class="section-heading"><div><p class="eyebrow">STEP 01</p><h2>환자 기본정보</h2></div><span class="pill neutral">MVP</span></div>
+        <div class="form-grid three">
+          <label>환자번호<input id="patientId" placeholder="DICOM 검사번호"></label>
+          <label>성명<input id="patientName" placeholder="DICOM 환자명"></label>
+          <label>성별/연령<input id="birthDate" type="text" placeholder="DICOM 성별 / 연령"></label>
+          <label>성별<select id="sex"><option value="female">여성</option><option value="male">남성</option><option value="other">기타</option></select></label>
+          <label>폐경 상태<select id="menopause"><option value="post">폐경 후</option><option value="pre">폐경 전</option><option value="transition">폐경 이행기</option><option value="na">해당 없음</option></select></label>
+          <label>현재 치료<select id="therapy"><option value="oral_bp">경구 비스포스포네이트</option><option value="zoledronic">졸레드론산</option><option value="denosumab">데노수맙</option><option value="anabolic">테리파라타이드·아발로파라타이드</option><option value="romosozumab">로모소주맙</option><option value="none">치료 전</option></select></label>
+        </div>
+        <div class="form-grid four context-fields">
+          <label>eGFR<input id="egfr" type="number" min="0" placeholder="mL/min/1.73m²"></label>
+          <label>TSH<input id="tsh" type="number" step="0.01" placeholder="mIU/L"></label>
+          <label>최근 골절<select id="recentFracture"><option value="no">없음</option><option value="yes">있음 (6개월 이내)</option><option value="older">있음 (6개월 이상)</option></select></label>
+          <label>당뇨병<select id="diabetes"><option value="no">없음</option><option value="yes">있음</option></select></label>
+        </div>
+        <div class="form-grid two">
+          <label class="checkline"><input id="thyroidUnstable" type="checkbox"> 갑상선 기능이 최근 변화 중이거나 LT4 용량이 변경됨</label>
+          <label class="checkline"><input id="ckd" type="checkbox"> 당뇨병성 신증 또는 진행된 CKD</label>
+        </div>
+        <div class="form-actions"><button class="button primary next" data-next="checklist">검사 전 체크로 이동 <span>→</span></button></div>
+      </section>
+
+      <section class="panel" id="checklist">
+        <div class="section-heading"><div><p class="eyebrow">STEP 02</p><h2>검사 전 체크리스트</h2></div><span class="pill yellow">채혈 조건</span></div>
+        <div class="checklist" id="checklistItems">
+          <label><input type="checkbox" data-check="baseline"> 치료 시작 전 기저치 또는 추적 검사 시점을 확인했다</label>
+          <label><input type="checkbox" data-check="fasting"> 밤새 공복이다</label>
+          <label><input type="checkbox" data-check="time"> 채혈 시간이 07:30–10:00이다</label>
+          <label><input type="checkbox" data-check="edta"> β-CTX 검체가 EDTA 혈장이다</label>
+          <label><input type="checkbox" data-check="sameLab"> 이전 검사와 동일 검사실·동일 분석법이다</label>
+          <label><input type="checkbox" data-check="context"> 최근 골절·임신·수유·장기 침상 안정 여부를 확인했다</label>
+        </div>
+        <div id="checkWarnings" class="warning-list"></div>
+        <div class="form-actions"><button class="button secondary prev" data-prev="patient">← 이전</button><button class="button primary next" data-next="markers">표지자 추천 보기 <span>→</span></button></div>
+      </section>
+
+      <section class="panel" id="markers">
+        <div class="section-heading"><div><p class="eyebrow">STEP 03</p><h2>표지자 추천 및 오더 세트</h2></div><span class="pill blue">자동 추천</span></div>
+        <div class="recommendation" id="markerRecommendation"></div>
+        <div class="order-grid">
+          <article class="order-card"><span class="order-code">BTM-STANDARD</span><h3>표준 BTM</h3><p>PINP + β-CTX-I</p><small>공복 · 07:30–10:00 · EDTA 혈장 권장</small><button class="button small" data-order="standard">오더 세트 선택</button></article>
+          <article class="order-card"><span class="order-code">BTM-CKD</span><h3>진행된 CKD</h3><p>BALP + TRACP5b</p><small>기관 eGFR 기준 확인 · PTH/Ca/P/25(OH)D 고려</small><button class="button small" data-order="ckd">오더 세트 선택</button></article>
+          <article class="order-card"><span class="order-code">SECONDARY</span><h3>이차성 원인</h3><p>25(OH)D + Ca + PTH + TSH/FT4</p><small>비타민 D, 갑상선, 부갑상선 등 원인 평가</small><button class="button small" data-order="secondary">오더 세트 선택</button></article>
+        </div>
+        <div id="selectedOrder" class="selected-order"></div>
+        <div class="form-actions"><button class="button secondary prev" data-prev="checklist">← 이전</button><button class="button primary next" data-next="results">결과 입력으로 이동 <span>→</span></button></div>
+      </section>
+
+      <section class="panel" id="results">
+        <div class="section-heading"><div><p class="eyebrow">STEP 04</p><h2>기저치·3개월 결과 비교</h2></div><span class="pill purple">RCV 계산</span></div>
+        <div class="date-row"><label>기저치 검사일<input id="baselineDate" type="date"></label><label>추적 검사일<input id="followupDate" type="date"></label><label>추적 시점<select id="followupTiming"><option>3개월</option><option>1개월</option><option>6개월</option><option>기관 협의</option></select></label></div>
+        <div class="results-table-wrap"><table><thead><tr><th>표지자</th><th>기저치</th><th>3개월</th><th>변화율</th><th>RCV 참고</th></tr></thead><tbody>
+          <tr><td><strong>PINP</strong><span class="muted">골형성</span></td><td><input id="pinpBaseline" type="number" step="0.1" placeholder="값"></td><td><input id="pinpFollowup" type="number" step="0.1" placeholder="값"></td><td id="pinpChange">—</td><td>감소 ≥19.9% / 증가 ≥24.8%</td></tr>
+          <tr><td><strong>β-CTX-I</strong><span class="muted">골흡수</span></td><td><input id="ctxBaseline" type="number" step="0.001" placeholder="값"></td><td><input id="ctxFollowup" type="number" step="0.001" placeholder="값"></td><td id="ctxChange">—</td><td>감소 ≥30.8% / 증가 ≥44.5%</td></tr>
+          <tr><td><strong>BALP</strong><span class="muted">CKD 대체</span></td><td><input id="balpBaseline" type="number" step="0.1" placeholder="선택"></td><td><input id="balpFollowup" type="number" step="0.1" placeholder="선택"></td><td id="balpChange">—</td><td>RCV 약 19.6–24.3%</td></tr>
+          <tr><td><strong>TRACP5b</strong><span class="muted">CKD 대체</span></td><td><input id="tracpBaseline" type="number" step="0.1" placeholder="선택"></td><td><input id="tracpFollowup" type="number" step="0.1" placeholder="선택"></td><td id="tracpChange">—</td><td>RCV 26.2%</td></tr>
+        </tbody></table></div>
+        <div class="target-row"><label class="checkline"><input id="targetReached" type="checkbox"> 폐경 전 여성 참고범위 중앙값 이하 도달</label><button class="button primary" id="calculate">변화율·판정 계산</button></div>
+        <div id="calculationResult" class="result-box"></div>
+        <div class="form-actions"><button class="button secondary prev" data-prev="markers">← 이전</button><button class="button primary next" data-next="assessment">임상 workflow 보기 <span>→</span></button></div>
+      </section>
+
+      <section class="panel" id="assessment">
+        <div class="section-heading"><div><p class="eyebrow">STEP 05</p><h2>임상 workflow 확장</h2></div><span class="pill green">2단계</span></div>
+        <div id="clinicalAlerts" class="alert-stack"></div>
+        <div class="assessment-grid">
+          <article class="workflow-card"><h3>약제별 판정</h3><div id="therapyAssessment" class="body-copy"></div></article>
+          <article class="workflow-card"><h3>무반응 원인 분석</h3><div class="analysis-checks">
+            <label><input type="checkbox"> 실제 복용 및 순응도 확인</label><label><input type="checkbox"> 경구 BP 복용법 확인</label><label><input type="checkbox"> 흡수장애 확인</label><label><input type="checkbox"> 이차성 원인 검사 확인</label><label><input type="checkbox"> 검사 조건 동일 여부 확인</label>
+          </div></article>
+        </div>
+        <div class="referral-card"><div><span class="eyebrow">협진 권고</span><h3 id="referralTitle">현재 입력값을 바탕으로 협진 필요성을 확인합니다.</h3><p id="referralBody"></p></div><span class="referral-icon">↗</span></div>
+        <div class="trend-card"><div class="trend-head"><div><span class="eyebrow">추세 그래프</span><h3>BTM 추적 추세</h3></div><span class="muted">입력된 값 기준</span></div><div class="chart" id="trendChart"><div class="chart-empty">결과값을 입력하면 추세가 표시됩니다.</div></div></div>
+        <div class="form-actions"><button class="button secondary prev" data-prev="results">← 이전</button><button class="button primary next" data-next="record">진료기록 검토 <span>→</span></button></div>
+      </section>
+
+      <section class="panel" id="record">
+        <div class="section-heading"><div><p class="eyebrow">STEP 06</p><h2>간단한 진료기록 출력</h2></div><span class="pill neutral">초안</span></div>
+        <div class="record-preview" id="recordPreview"></div>
+        <div class="reference-panel">
+          <div class="reference-heading"><div><p class="eyebrow">REFERENCE</p><h3>BTM 2025 컨센서스 참고자료</h3></div><span class="pill neutral">브라우저 열람</span></div>
+          <div class="reference-grid">
+            <a class="reference-link" href="d1-measurement-baseline.svg" target="_blank" rel="noopener"><span>D1</span> 측정 전 결정과 기저치 채혈 ↗</a>
+            <a class="reference-link" href="d2-treatment-response.svg" target="_blank" rel="noopener"><span>D2</span> 치료 시작 후 반응 판정 ↗</a>
+            <a class="reference-link" href="d3-no-response-analysis.svg" target="_blank" rel="noopener"><span>D3</span> 반응이 없을 때 원인 분석 ↗</a>
+            <a class="reference-link" href="d4-ckd-diabetic-nephropathy.svg" target="_blank" rel="noopener"><span>D4</span> 진행된 CKD와 당뇨병성 신증 ↗</a>
+            <a class="reference-link document" href="btm-2025-consensus-checklist.docx" target="_blank" rel="noopener"><span>DOCX</span> BTM 2025 컨센서스 외래용 체크리스트 ↗</a>
+          </div>
+        </div>
+        <div class="form-actions"><button class="button secondary prev" data-prev="assessment">← 이전</button><div class="record-actions"><button class="button treatment" id="openTreatmentOptions">골다공증의 치료 옵션</button><button class="button primary" id="printRecord">진료기록 인쇄 / PDF 저장</button></div></div>
+      </section>
+    </section>
+  </main>
+  <div class="modal-backdrop" id="treatmentOptionsModal" hidden>
+    <div class="treatment-modal" role="dialog" aria-modal="true" aria-labelledby="treatmentOptionsTitle">
+      <div class="treatment-modal-header"><div><p class="eyebrow">REFERENCE</p><h2 id="treatmentOptionsTitle">골다공증의 치료 옵션</h2></div><button class="modal-close" id="closeTreatmentOptions" aria-label="닫기">×</button></div>
+      <div class="treatment-content" id="treatmentOptionsContent">문서를 불러오는 중입니다...</div>
+      <div class="treatment-modal-footer">학습용 요약자료입니다. 실제 처방 전 최신 진료지침과 급여 고시를 확인하세요.</div>
+    </div>
+  </div>
+  <footer>DEXA-Tx prototype · BTM 2025 consensus checklist 기반 · 교육·진료 보조용</footer>
+  <script src="app.js"></script>
+</body>
+</html>

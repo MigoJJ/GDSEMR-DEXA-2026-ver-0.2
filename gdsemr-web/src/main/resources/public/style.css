@@ -631,3 +631,6 @@ body {
     grid-template-columns: 1fr;
   }
 }
+.btn-prescription { background: #5b4fd3; color: #fff; border-color: #5b4fd3; }
+.btn-prescription:hover:not(:disabled) { background: #493db8; border-color: #493db8; }
+.btn-prescription:disabled { opacity: .45; cursor: not-allowed; }
