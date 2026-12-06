@@ -45,6 +45,104 @@ Test run on 2026-12-06: 154 tests, 0 failures, **12 skipped**: all 9 parser test
 | A5 | "Draft — not physician-signed" banner on every report while any applied rule is unsigned | Banner visible; disappears only when all applied rules are signed |
 | A6 | Fix doc drift listed in gap 6 | `CLAUDE.md`, `RULES.md` agree with code |
 
+### Milestone L: 요추 규칙 문서·코드 일관성 (2026-12-06 계획, 다음 작업)
+
+새 기능 없이 요추 판정의 **근거 문서 ↔ RULES.md ↔ 코드 ↔ 테스트 ↔ 개발 문서**를 일치시킵니다. `docs/RULES.md`를 단일 기준 문서(SSOT)로 정하고, 다른 문서는 규칙을 다시 쓰지 않고 RULES.md의 규칙 ID를 참조합니다. 현재 코드 동작을 정답으로 전제하지 않습니다. 보안(로그인, HTTPS)은 임시 운영 검증 후 별도 단계입니다.
+
+#### L-0. 감사 결과 (2026-12-06, `LumbarSpineRuleEngine` 직접 확인)
+
+근거 문서 대비 차이 (의사 결정 필요):
+
+| # | 항목 | 현재 코드 | ISCD (원문 재확인 필요) | HIRA 공고 제2025-132호 |
+|---|---|---|---|---|
+| G1 | 편차 기준 | `≥ 1.0` | "more than 1.0" (> 1.0) | 원문 미보유. 문서들은 "≥ 1.0"으로 기재 |
+| G2 | 편차 비교 대상 | **모든 분절 쌍** (LUMBAR-ADJ-01, 사용자 결정) | 해당 분절과 **인접 분절** | 원문 미보유 |
+| G3 | 요추 T 산출 | 유효 분절 **개별 T의 산술평균** | 남은 분절의 **합산 BMD로 구한 T** (장비 복합 행) | 산술평균 (프로젝트 문서 기준, 원문 대조 필요) |
+| G4 | WHO 진단에 쓰는 값 | HIRA 평균 T를 그대로 사용 | 복합 행 T | (급여 판정용) |
+| G5 | 비연속 분절 (L1+L3 등) | 평균으로 허용, 경고만 | 장비 복합 행 없음 → 임상 T 산출 불가 | 허용 여부 원문 대조 필요 |
+
+근거와 무관한 코드 결함 (결정 없이 수정 가능):
+
+| # | 결함 | 영향 |
+|---|---|---|
+| C1 | T-score가 비어 있거나 REQUIRES_REVIEW인 분절도 "유효 분절"로 셈 | 유효 2개 중 1개 T가 없으면 **분절 1개 평균으로 요추 사용 가능 판정** (최소 2부위 위반) |
+| C2 | 편차 비교를 `double`로 수행 | 출력 차이가 정확히 1.0인 쌍 60개 중 8개가 1.0 미만으로 계산되어 경고 누락 (WHO 경계는 BigDecimal인데 여기만 아님) |
+| C3 | 사유 코드 `T_SCORE_DISCREPANCY`를 실제 편차가 없는 분절에도 받아 배제 | 근거 없는 배제 가능 (체리피킹 차단 우회) |
+| C4 | 선택 점수가 T는 평균, BMD·Z는 장비 복합 행에서 가져옴 | 한 줄에 출처가 다른 값이 섞임 (LS-13) |
+| C5 | 연속 조합인데 복합 행을 못 읽은 경우 경고 없음 | 참고치가 조용히 빠짐 (LS-12) |
+| C6 | `calculateCompositeScore` 미사용 코드 | 정리 대상 |
+
+문서 결함:
+
+| # | 위치 | 내용 |
+|---|---|---|
+| D1 | `RULES.md` | ZSCORE-LOW-01, WHO-THR-01 행의 셀 수 오류(5칸); 미결 8번과 반영 9번 모순; LUMBAR-HIRA-2025가 두 표에 중복 |
+| D2 | `RULES.md` | ISCD 원문 인용에 요추 관련 문장(편차, 최소 분절, 단일 분절 금지) 없음 |
+| D3 | `DIAGNOSTIC_CRITERIA_KO.md` | "공고 제2025-132호를 100% 준수" — 원문을 저장소에 보유하지 않은 상태의 단정 |
+| D4 | `GEMINI.md`, `CLAUDE.md`, `DIAGNOSTIC_CRITERIA_*.md` | 요추 규칙을 각자 다시 서술 (중복, 이미 한 번 어긋났음) |
+
+#### L-1. 근거 확보 (1~2시간)
+1. 심평원 공고 제2025-132호 원문(PDF)을 확보해 요추 조항을 `docs/reference/`에 발췌·출처와 함께 저장 (공개 문서).
+2. ISCD 2023 Adult Official Positions의 요추 조항 원문 확인 (편차 기준, 인접 여부, 최소 분절, 단일 분절, T 산출 방식).
+3. G1~G5 각 항목에 대해 HIRA/ISCD 원문 문장을 RULES.md에 인용.
+
+#### L-2. 결정 (의사, L-1 직후)
+아래는 코드 수정 전에 정해야 합니다. 결정은 RULES.md 검토 기록에 남깁니다.
+
+| 결정 | 선택지 |
+|---|---|
+| L-D1 편차 경계 (LS-09) | `≥ 1.0` 유지 / ISCD대로 `> 1.0` |
+| L-D2 비교 대상 | 모든 쌍 유지 / 인접 분절만 |
+| L-D3 진단값과 급여값 분리 | (권장) 두 값을 따로 산출: **HIRA 심사 평가치** = 유효 분절 T 평균, **ISCD 임상 진단값** = 장비 복합 행 T. WHO 분류는 어느 값으로 할지 결정 |
+| L-D4 비연속 분절 | 급여 평가치는 평균으로 허용 / 임상 진단값은 "산출 불가 + 의사 확인" |
+| L-D5 평균과 복합 행 불일치 (LS-13) | 차이가 몇 이상이면 경고할지 (예: 0.2) |
+
+#### L-3. RULES.md 재작성 (1시간)
+- 요추 규칙을 ID 단위로 분리: LUMBAR-BASE-01(L1–L4 기본), LUMBAR-MIN-01(최소 2), LUMBAR-ADJ-01(편차), LUMBAR-EXCL-01/02(배제 사유·기재), LUMBAR-HIRA-2025(급여 평균), LUMBAR-ISCD-01(임상 복합 행), LUMBAR-REVIEW-01(판독 오류 분절 처리).
+- 각 규칙에 "적용 목적: 급여 / 임상 진단" 칸 추가.
+- D1, D2 수정.
+
+#### L-4. 코드 수정 (1~2시간)
+- 결정 무관, 먼저: C1(REQUIRES_REVIEW·T 없는 분절은 유효 분절에서 빼고 "자동 확정 불가 + 검토 요청"), C2(BigDecimal 비교), C3(편차 근거 없는 `T_SCORE_DISCREPANCY` 거부), C5(경고 추가), C6(삭제).
+- 결정 후: L-D1~L-D5 반영, C4는 L-D3 결과에 따라 출처별 값 분리.
+
+#### L-5. 테스트 (2~3시간) — 새 `LumbarScenarioTest`, 테스트 이름에 LS ID와 규칙 ID 포함
+
+| ID | 유효 분절 | 기대 결과 | 상태 |
+|---|---|---|---|
+| LS-01 | L1–L4 | 4개 평균, 복합 행 L1-L4 참고 | 기존 테스트 있음, ID 부여 |
+| LS-02 | L1, L2, L3 | 3개 평균, 복합 행 L1-L3 | 기존 있음 |
+| LS-03 | L1, L3, L4 | 평균, 복합 행 없음 경고 | **신규** |
+| LS-04 | L1, L2 | 2개 평균, 복합 행 L1-L2 | **신규** |
+| LS-05 | L1, L3 | 평균, 비연속 경고 | 기존 있음 |
+| LS-06 | L1, L4 | 평균, 비연속 경고 | **신규** |
+| LS-07 | L2만 | 요추 사용 불가, 대퇴골 기준 | 기존(L1만) 있음, L2로 추가 |
+| LS-08 | 없음 | 요추 판정 불가 | **신규** |
+| LS-09 | 편차 정확히 1.0 | L-D1 결과대로; 60개 경계 쌍 전부 같은 판정 | **결정 대기** |
+| LS-10 | 편차 1.1 | 경고, 확인 후에만 배제 | 기존(1.3) 있음, 1.1 추가 |
+| LS-11 | 복합 행 있음 | 참고치 첨부 | 기존 있음 |
+| LS-12 | 연속 조합인데 복합 행 없음 | 경고 (C5) | **신규** |
+| LS-13 | 평균 ≠ 복합 행 | L-D5 기준 경고, 값 출처 분리 | **결정 대기** |
+| LS-14 | 분절 값 판독 오류 (REQUIRES_REVIEW / T 없음) | 유효 분절 제외, 자동 확정 불가 (C1) | **신규**, 합성 DICOM으로 파서→엔진 연결 테스트도 추가 |
+
+추가: C3 회귀 테스트 (편차 없는 분절에 `T_SCORE_DISCREPANCY` → 배제 거부).
+
+#### L-6. 개발 문서 정리 (P1, 30분)
+- `CLAUDE.md`, `GEMINI.md`: 요추 규칙 본문을 삭제하고 RULES.md 규칙 ID 목록으로 대체.
+- `DIAGNOSTIC_CRITERIA_KO.md`, `_EN.md`: 사용자용 설명은 유지하되 수치·기준은 RULES.md와 일치시키고 규칙 ID 표기, "100% 준수" 문구를 근거 범위에 맞게 수정.
+
+#### L-7. 기록과 완료 기준
+- PLAN.md에 완료 상태, RULES.md 검토 기록에 결정 일자·결정자.
+- 완료 기준:
+  - [ ] G1~G5 각각 HIRA/ISCD 원문 인용 또는 "원문 미확인" 명시
+  - [ ] L-D1~L-D5 결정 기록
+  - [ ] C1~C6 수정
+  - [ ] LS-01~LS-14 전부 자동 테스트, 실패 0
+  - [ ] 요추 규칙 서술이 RULES.md 한 곳에만 존재, 다른 문서는 ID 참조
+  - [ ] `./gradlew test` 통과
+
+예상: 6.5~9.5시간 (의사 결정 대기 시간 제외).
+
 ### Milestone B: Physician review and rule closure
 
 | # | Task | Done when |
@@ -80,4 +178,4 @@ Test run on 2026-12-06: 154 tests, 0 failures, **12 skipped**: all 9 parser test
 
 ## Order and rationale
 
-A before B: the pilot is blocked by safety issues (no auth, no parser coverage, no draft banner), not by rule wording. B runs in parallel once a physician is available. C depends on obtaining new sample files. D waits on a clinic decision (D1).
+Next: L (A1, A2 done). L is the lumbar part of B done first, because C1-C3 are code defects that can produce a wrong lumbar result today. A3 (web access control) is deferred until after the temporary clinic trial, per user decision 2026-12-06; A4-A6 follow L. B runs in parallel once a physician is available. C depends on obtaining new sample files. D waits on a clinic decision (D1).
