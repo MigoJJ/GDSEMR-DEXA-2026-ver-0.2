@@ -121,6 +121,44 @@ class DexaWebServerTest {
     }
 
     @Test
+    @DisplayName("GET /btm/osteoporosis-treatment-options.md and .docx serve clinical reference files")
+    void testTreatmentOptionsStaticServing() throws Exception {
+        HttpRequest mdReq = HttpRequest.newBuilder()
+                .uri(URI.create(baseUrl + "/btm/osteoporosis-treatment-options.md"))
+                .GET()
+                .build();
+        HttpResponse<String> mdResp = client.send(mdReq, HttpResponse.BodyHandlers.ofString());
+        assertThat(mdResp.statusCode()).isEqualTo(200);
+        assertThat(mdResp.body()).contains("골다공증 치료 옵션 요약", "위험도 분류가 약제 선택을 결정", "순차 치료 (Sequencing)");
+
+        HttpRequest docxReq = HttpRequest.newBuilder()
+                .uri(URI.create(baseUrl + "/btm/osteoporosis-treatment-options.docx"))
+                .GET()
+                .build();
+        HttpResponse<byte[]> docxResp = client.send(docxReq, HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(docxResp.statusCode()).isEqualTo(200);
+        assertThat(docxResp.body().length).isGreaterThan(10000);
+    }
+
+    @Test
+    @DisplayName("GET /dxa-indications-checklist.md serves screening & reimbursement checklist")
+    void testIndicationsChecklistStaticServing() throws Exception {
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(baseUrl + "/dxa-indications-checklist.md"))
+                .GET()
+                .build();
+        HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
+        assertThat(resp.statusCode()).isEqualTo(200);
+        assertThat(resp.body()).contains(
+                "골밀도검사(DXA) 적응증 — 체크리스트",
+                "임상 적응증 (ISCD 2023)",
+                "골 소실 관련 질환·약물",
+                "국내 급여 대상",
+                "급여 횟수·간격"
+        );
+    }
+
+    @Test
     @DisplayName("POST /api/dexa/interpret performs real-time HIRA 2025-132 evaluation")
     void testInterpretEndpoint() throws Exception {
         DxaScanData scanData = createSampleScanData();

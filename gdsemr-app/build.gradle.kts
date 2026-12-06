@@ -9,6 +9,8 @@ dependencies {
     implementation(project(":gdsemr-parser"))
     
     implementation("org.slf4j:slf4j-simple:2.0.16")
+
+    testImplementation(testFixtures(project(":gdsemr-parser")))
 }
 
 javafx {

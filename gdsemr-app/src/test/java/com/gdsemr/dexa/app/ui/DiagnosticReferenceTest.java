@@ -48,11 +48,37 @@ class DiagnosticReferenceTest {
         String text = DexaMainView.loadReferenceString("/reference/diagnostic-criteria-en.txt");
         assertThat(text).isNotBlank();
         assertThat(text).contains(
-                "Notice No. 2025-132",
+                "HIRA Public Notice No. 2025-132",
                 "SCORE-SEL-01",
                 "WHO-THR-01",
                 "Ward's Triangle",
                 "Denosumab (Prolia)"
+        );
+    }
+
+    @Test
+    void bundledTreatmentOptionsCanBeRead() throws Exception {
+        String text = DexaMainView.loadReferenceString("/reference/osteoporosis-treatment-options.txt");
+        assertThat(text).isNotBlank();
+        assertThat(text).contains(
+                "골다공증 치료 옵션 요약",
+                "위험도 분류가 약제 선택을 결정",
+                "골흡수억제제 (Antiresorptives)",
+                "골형성촉진제 (Anabolics)",
+                "순차 치료 (Sequencing)"
+        );
+    }
+
+    @Test
+    void bundledIndicationsChecklistCanBeRead() throws Exception {
+        String text = DexaMainView.loadReferenceString("/reference/dxa-indications-checklist.txt");
+        assertThat(text).isNotBlank();
+        assertThat(text).contains(
+                "골밀도검사(DXA) 적응증 — 체크리스트",
+                "임상 적응증 (ISCD 2023)",
+                "골 소실 관련 질환·약물",
+                "국내 급여 대상",
+                "급여 횟수·간격"
         );
     }
 }

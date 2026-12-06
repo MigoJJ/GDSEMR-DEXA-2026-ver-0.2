@@ -12,10 +12,14 @@ public class LumbarEvaluationResult {
     private Map<SpineVertebra, LumbarClinicalFlag> exclusionFlags = new EnumMap<>(SpineVertebra.class);
     private SpineCombination selectedCombination;
     private BoneScore selectedScore;
+    private BoneScore meanScore;
+    private BoneScore clinicalDiagnosticScore;
     private BoneScore referenceCompositeScore;
     private Double meanTScore;
     private Double meanBmd;
     private Double meanZScore;
+    private Double clinicalTScore;
+    private boolean hasUnreviewedVertebrae = false;
     private String evaluatedScope;
     private boolean cutRiskAlert = false;
     private List<String> warnings = new ArrayList<>();
@@ -70,6 +74,38 @@ public class LumbarEvaluationResult {
 
     public void setSelectedScore(BoneScore selectedScore) {
         this.selectedScore = selectedScore;
+    }
+
+    public BoneScore getMeanScore() {
+        return meanScore;
+    }
+
+    public void setMeanScore(BoneScore meanScore) {
+        this.meanScore = meanScore;
+    }
+
+    public BoneScore getClinicalDiagnosticScore() {
+        return clinicalDiagnosticScore;
+    }
+
+    public void setClinicalDiagnosticScore(BoneScore clinicalDiagnosticScore) {
+        this.clinicalDiagnosticScore = clinicalDiagnosticScore;
+    }
+
+    public Double getClinicalTScore() {
+        return clinicalTScore;
+    }
+
+    public void setClinicalTScore(Double clinicalTScore) {
+        this.clinicalTScore = clinicalTScore;
+    }
+
+    public boolean hasUnreviewedVertebrae() {
+        return hasUnreviewedVertebrae;
+    }
+
+    public void setHasUnreviewedVertebrae(boolean hasUnreviewedVertebrae) {
+        this.hasUnreviewedVertebrae = hasUnreviewedVertebrae;
     }
 
     public boolean isCutRiskAlert() {

@@ -8,15 +8,19 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * HIRA (건강보험심사평가원 공고 제2025-132호) 요추(AP Spine L1-L4) 평가 및 삭감 방지 규칙 엔진.
+ * HIRA (건강보험심사평가원 공고 제2025-132호) 및 ISCD 2023 가이드라인에 따른
+ * 요추(AP Spine L1-L4) 평가 및 삭감 방지 규칙 엔진.
  *
- * 핵심 규칙:
- * 1. 4부위(L1～L4) T-score의 평균값으로 평가하는 것을 원칙으로 함.
- * 2. 평가에 적합한 요추가 최소 2부위 이상이어야 하며, 3부위 이상 배제한 경우 요추 골밀도 측정결과를 사용할 수 없음.
- * 3. 명확한 배제 사유가 없는 요추는 반드시 평가 대상에 포함되어야 하며 임의로 배제할 수 없음.
- *    (배제 사유: 골절, 퇴행성 변화, 주변 요추와 T-score 차이 >= 1.0, 보형물 등 구조적 변화)
- * 4. 사유 충족 분절을 제외한 유효 분절의 T-score 평균값으로 최종 평가를 산출하며,
- *    장비 리포트의 연속 복합 행(Composite Row)이 존재하는 경우 참고치로 병행 첨부함.
+ * 규칙 정의 (docs/RULES.md 단일 진실의 원천):
+ * 1. LUMBAR-BASE-01: L1~L4 전후면 측정치를 기본 평가 대상으로 함.
+ * 2. LUMBAR-MIN-01: 평가에 적합한 요추가 최소 2부위 이상이어야 하며, 3부위 이상 배제(유효 분절 1개 이하) 시
+ *    요추 골밀도 측정결과는 인정되지 않으며 대퇴골 기준으로 최종 진단해야 함.
+ * 3. LUMBAR-REVIEW-01: T-score가 없거나 REQUIRES_REVIEW 플래그가 있는 분절은 자동 평가에서 제외(수동 검수 필요).
+ * 4. LUMBAR-ADJ-01: 인접 분절 간 T-score 편차 >= 1.0 (BigDecimal 비교) 시 배제 후보로 지정.
+ * 5. LUMBAR-EXCL-01 & 02: T-score 편차는 자동 배제되지 않으며, 사용자 확인 및 필수 사유(코드+상세)가 있어야 배제 인정.
+ * 6. LUMBAR-HIRA-2025: 심평원 급여 평가는 유효 분절 T-score의 산술평균값(meanT)을 적용 (비연속 분절도 2부위 이상이면 인정).
+ * 7. LUMBAR-ISCD-01: ISCD 임상 진단은 연속 분절의 장비 복합 행(Composite Row) T-score를 우선 적용하며,
+ *    비연속 분절인 경우 장비 복합 행 부재 경고와 함께 산술평균을 대체 적용.
  */
 public class LumbarSpineRuleEngine {
 
@@ -25,6 +29,7 @@ public class LumbarSpineRuleEngine {
         if (spineData == null) {
             result.setSpineUsable(false);
             result.addWarning("요추(AP Spine) 측정 데이터가 존재하지 않습니다.");
+            result.setAuditRationale("요추 측정 데이터 부재로 판정 불가.");
             return result;
         }
 
@@ -38,17 +43,27 @@ public class LumbarSpineRuleEngine {
             }
         }
 
-        // 1. Check presence of individual vertebrae
+        // 1. Check presence and validity of individual vertebrae (LUMBAR-BASE-01, LUMBAR-REVIEW-01)
         List<SpineVertebra> measured = new ArrayList<>();
+        List<SpineVertebra> evaluable = new ArrayList<>();
+
         for (SpineVertebra v : SpineVertebra.allLevels()) {
-            if (spineData.hasVertebra(v)) {
+            BoneScore score = spineData.getVertebraScore(v);
+            if (score != null) {
                 measured.add(v);
-                BoneScore score = spineData.getVertebraScore(v);
-                if (score != null && score.getConfidenceLevel() == ConfidenceLevel.REQUIRES_REVIEW) {
+
+                // C1 & LUMBAR-REVIEW-01: Check review confidence level and presence of T-score
+                if (score.getConfidenceLevel() == ConfidenceLevel.REQUIRES_REVIEW) {
+                    result.setHasUnreviewedVertebrae(true);
                     String notes = score.getParsingNotes() != null && !score.getParsingNotes().isEmpty()
-                            ? String.join("; ", score.getParsingNotes()) : "검수 필요";
-                    result.addWarning(String.format("[수동 검수 필요] %s 부위 수치에 신뢰도 검수 플래그가 있습니다: %s",
+                            ? String.join("; ", score.getParsingNotes()) : "수동 검수 필요";
+                    result.addWarning(String.format("[수동 검수 필요] %s 부위 수치에 신뢰도 검수 플래그가 있습니다: %s (유효 분절에서 제외)",
                             v.getLabel(), notes));
+                } else if (score.getTScore() == null) {
+                    result.setHasUnreviewedVertebrae(true);
+                    result.addWarning(String.format("[수동 검수 필요] %s 부위 T-score 수치가 누락되어 평가 대상에서 제외됩니다.", v.getLabel()));
+                } else {
+                    evaluable.add(v);
                 }
             }
         }
@@ -56,46 +71,79 @@ public class LumbarSpineRuleEngine {
         if (measured.isEmpty()) {
             result.setSpineUsable(false);
             result.addWarning("L1-L4 개별 요추 측정치가 없습니다.");
+            result.setAuditRationale("L1-L4 개별 요추 측정치 부재로 판정 불가.");
             return result;
         }
 
-        // 2. Identify T-score discrepancy >= 1.0 between any two measured levels (LUMBAR-ADJ-01)
-        Map<SpineVertebra, String> discrepancyNotes = new EnumMap<>(SpineVertebra.class);
+        if (evaluable.isEmpty()) {
+            result.setSpineUsable(false);
+            result.addWarning("평가에 적합한 유효 요추 분절이 없습니다 (모든 분절 검수 필요 또는 수치 누락).");
+            result.setAuditRationale("유효 요추 분절 없음으로 요추 판독 불가 판정.");
+            return result;
+        }
+
+        // 2. Identify T-score discrepancy >= 1.0 (LUMBAR-ADJ-01, C2: BigDecimal precision)
+        Map<SpineVertebra, String> adjacentDiscrepancyNotes = new EnumMap<>(SpineVertebra.class);
+        Set<SpineVertebra> adjacentDiscrepantVertebrae = new HashSet<>();
         int discrepancyPairs = 0;
-        for (int i = 0; i < measured.size(); i++) {
-            for (int j = i + 1; j < measured.size(); j++) {
-                SpineVertebra a = measured.get(i);
-                SpineVertebra b = measured.get(j);
+
+        for (int i = 0; i < evaluable.size(); i++) {
+            for (int j = i + 1; j < evaluable.size(); j++) {
+                SpineVertebra a = evaluable.get(i);
+                SpineVertebra b = evaluable.get(j);
                 Double tA = spineData.getVertebraScore(a).getTScore();
                 Double tB = spineData.getVertebraScore(b).getTScore();
                 if (tA != null && tB != null) {
-                    double diff = Math.abs(tA - tB);
-                    if (diff >= 1.0) {
-                        String note = String.format("분절(%s T:%.1f vs %s T:%.1f) 간 편차 %.1f >= 1.0",
-                                a.getLabel(), tA, b.getLabel(), tB, diff);
+                    BigDecimal bdA = BigDecimal.valueOf(tA).setScale(1, RoundingMode.HALF_UP);
+                    BigDecimal bdB = BigDecimal.valueOf(tB).setScale(1, RoundingMode.HALF_UP);
+                    BigDecimal diff = bdA.subtract(bdB).abs();
+
+                    boolean isAdjacent = Math.abs(a.ordinal() - b.ordinal()) == 1;
+
+                    if (diff.compareTo(BigDecimal.valueOf(1.0)) >= 0) {
                         discrepancyPairs++;
-                        discrepancyNotes.putIfAbsent(a, note);
-                        discrepancyNotes.putIfAbsent(b, note);
-                        result.addWarning(String.format("[심평원 심사주의] %s", note));
+                        if (isAdjacent) {
+                            String note = String.format("인접 분절(%s T:%.1f vs %s T:%.1f) 간 편차 %.1f >= 1.0",
+                                    a.getLabel(), tA, b.getLabel(), tB, diff.doubleValue());
+                            adjacentDiscrepantVertebrae.add(a);
+                            adjacentDiscrepantVertebrae.add(b);
+                            adjacentDiscrepancyNotes.putIfAbsent(a, note);
+                            adjacentDiscrepancyNotes.putIfAbsent(b, note);
+                            result.addWarning(String.format("[심평원 심사주의] %s", note));
+                        } else {
+                            // Remote pair discrepancy
+                            String note = String.format("원격 분절(%s T:%.1f vs %s T:%.1f) 간 편차 %.1f >= 1.0 (인접 편차 아님)",
+                                    a.getLabel(), tA, b.getLabel(), tB, diff.doubleValue());
+                            result.addWarning(String.format("[심사 주의] %s", note));
+                        }
                     }
                 }
             }
         }
 
-        // 3. Determine excluded vertebrae. Exclusion requires a documented detail (LUMBAR-EXCL-02)
-        // and, for discrepancy-based exclusion, explicit user confirmation (LUMBAR-EXCL-01).
+        // 3. Determine excluded vertebrae (LUMBAR-EXCL-01, LUMBAR-EXCL-02, C3)
         Set<SpineVertebra> excluded = new HashSet<>();
-        for (SpineVertebra v : measured) {
+        for (SpineVertebra v : evaluable) {
             LumbarClinicalFlag flag = flagsMap.get(v);
             boolean hasDetail = flag != null && flag.getDetail() != null && !flag.getDetail().isBlank();
+
             if (flag != null && flag.getReason() != null && flag.getReason().isJustifiesExclusion()) {
+                // C3: If reason is T_SCORE_DISCREPANCY, verify that it actually has adjacent discrepancy >= 1.0
+                if (flag.getReason() == LumbarExclusionReason.T_SCORE_DISCREPANCY) {
+                    if (!adjacentDiscrepantVertebrae.contains(v)) {
+                        result.setCutRiskAlert(true);
+                        result.addWarning(String.format("[심평원 삭감 경고] %s 분절은 인접 분절 간 T-score 편차 >= 1.0 근거가 없어 편차 사유로 배제할 수 없습니다 (체리피킹 방지).", v.getLabel()));
+                        continue;
+                    }
+                }
+
                 if (hasDetail) {
                     excluded.add(v);
                     result.getExclusionFlags().put(v, flag);
                 } else {
                     result.addWarning(String.format("[배제 보류] %s: 배제 상세 사유가 없어 배제하지 않음 (LUMBAR-EXCL-02)", v.getLabel()));
                 }
-            } else if (discrepancyNotes.containsKey(v) && flag != null && flag.isUserSpecified()) {
+            } else if (adjacentDiscrepantVertebrae.contains(v) && flag != null && flag.isUserSpecified()) {
                 if (hasDetail) {
                     excluded.add(v);
                     result.getExclusionFlags().put(v, new LumbarClinicalFlag(v, LumbarExclusionReason.T_SCORE_DISCREPANCY, flag.getDetail(), true));
@@ -105,13 +153,13 @@ public class LumbarSpineRuleEngine {
             }
         }
 
-        Set<SpineVertebra> remaining = new HashSet<>(measured);
+        Set<SpineVertebra> remaining = new HashSet<>(evaluable);
         remaining.removeAll(excluded);
 
         result.setIncludedVertebrae(remaining);
         result.setExcludedVertebrae(excluded);
 
-        // 4. Check if spine is usable (Rule: minimum 2 valid vertebrae required; if 3 or more excluded, cannot use spine)
+        // 4. Check if spine is usable (LUMBAR-MIN-01: minimum 2 valid vertebrae required; if 3 or more excluded, cannot use spine)
         if (remaining.size() < 2 || excluded.size() >= 3) {
             result.setSpineUsable(false);
             result.addWarning(String.format("[심평원 삭감 기준] 적합 분절이 %d개로 최소 기준(2부위) 미달(배제 분절 %d개). 요추 결과는 진단/급여 기준으로 인정되지 않으며 대퇴골 기준으로 판정해야 합니다.",
@@ -122,7 +170,7 @@ public class LumbarSpineRuleEngine {
 
         result.setSpineUsable(true);
 
-        // 5. Calculate HIRA Notice 2025-132 mean values across all remaining valid vertebrae
+        // 5. Calculate HIRA Notice 2025-132 mean values across all remaining valid vertebrae (LUMBAR-HIRA-2025)
         List<SpineVertebra> sortedRemaining = remaining.stream()
                 .sorted(Comparator.comparingInt(SpineVertebra::ordinal))
                 .toList();
@@ -160,7 +208,7 @@ public class LumbarSpineRuleEngine {
         result.setMeanBmd(meanBmd);
         result.setMeanZScore(meanZ);
 
-        // Check for continuous standard combination from device report
+        // Check for continuous standard combination from device report (LUMBAR-ISCD-01)
         SpineCombination recommendedCombo = findBestCombination(remaining, spineData);
         result.setSelectedCombination(recommendedCombo);
 
@@ -171,21 +219,44 @@ public class LumbarSpineRuleEngine {
             compositeRowScore = spineData.getCombinationScore(recommendedCombo);
             if (compositeRowScore != null) {
                 result.setReferenceCompositeScore(compositeRowScore);
+            } else {
+                // C5 / LS-12: Continuous combination exists, but composite row is missing from scan data
+                result.addWarning(String.format("[임상 진단 주의] 연속 분절(%s)에 대한 장비 복합 행(Composite Row) 측정치를 찾을 수 없어 산술평균값으로 대체합니다.",
+                        recommendedCombo.getLabel()));
             }
         } else {
             evaluatedScope = sortedRemaining.stream().map(SpineVertebra::getLabel).collect(Collectors.joining(", "));
+            // LS-05, LS-06: Non-consecutive valid vertebrae warning
+            result.addWarning(String.format("[심평원 공고 제2025-132호] 비연속 유효 분절(%s)의 T-score 평균값으로 산정됨 (장비 복합 행 없음).", evaluatedScope));
         }
         result.setEvaluatedScope(evaluatedScope);
 
-        // Primary evaluation score per HIRA Notice 2025-132
-        // T-score is the official mean. BMD and Z-score use composite row if available, otherwise mean values.
+        // C4, L-D3: Separate HIRA reimbursement mean score and ISCD clinical diagnostic score
+        BoneScore meanScore = BoneScore.of(evaluatedScope, meanBmd, meanT, meanZ);
+        result.setMeanScore(meanScore);
+
         Double finalBmd = (compositeRowScore != null && compositeRowScore.getBmd() != null)
                 ? compositeRowScore.getBmd() : meanBmd;
         Double finalZ = (compositeRowScore != null && compositeRowScore.getZScore() != null)
                 ? compositeRowScore.getZScore() : meanZ;
-
         BoneScore selectedScore = BoneScore.of(evaluatedScope, finalBmd, meanT, finalZ);
-        result.setSelectedScore(selectedScore);
+        result.setSelectedScore(selectedScore); // Maintain backward compatibility for selectedScore
+
+        // ISCD clinical diagnostic score prioritizes device composite row
+        BoneScore clinicalDiagnosticScore = (compositeRowScore != null) ? compositeRowScore : meanScore;
+        result.setClinicalDiagnosticScore(clinicalDiagnosticScore);
+        result.setClinicalTScore(clinicalDiagnosticScore != null ? clinicalDiagnosticScore.getTScore() : null);
+
+        // L-D5 / LS-13: Warning when discrepancy between meanT and composite row T >= 0.2
+        if (compositeRowScore != null && compositeRowScore.getTScore() != null && meanT != null) {
+            BigDecimal bdCompT = BigDecimal.valueOf(compositeRowScore.getTScore()).setScale(1, RoundingMode.HALF_UP);
+            BigDecimal bdMeanT = BigDecimal.valueOf(meanT).setScale(1, RoundingMode.HALF_UP);
+            BigDecimal diffComp = bdCompT.subtract(bdMeanT).abs();
+            if (diffComp.compareTo(BigDecimal.valueOf(0.2)) >= 0) {
+                result.addWarning(String.format("[심사 주의] 산술평균 T-score(%.1f)와 장비 복합 행 T-score(%.1f) 간 편차(%.1f)가 0.2 이상입니다.",
+                        meanT, compositeRowScore.getTScore(), diffComp.doubleValue()));
+            }
+        }
 
         // 6. Formulate Audit Rationale according to HIRA Notice 2025-132
         StringBuilder rationale = new StringBuilder();
@@ -213,8 +284,6 @@ public class LumbarSpineRuleEngine {
             rationale.append(String.format(" (장비 복합 행 %s T-score: %.1f 참고 첨부)",
                     recommendedCombo.getLabel(),
                     compositeRowScore.getTScore() != null ? compositeRowScore.getTScore() : 0.0));
-        } else if (recommendedCombo == null) {
-            result.addWarning(String.format("[심평원 공고 제2025-132호] 비연속 유효 분절(%s)의 T-score 평균값으로 산정됨 (장비 복합 행 없음).", evaluatedScope));
         }
         result.setAuditRationale(rationale.toString());
 
@@ -277,29 +346,5 @@ public class LumbarSpineRuleEngine {
 
     private static Double round3(double value) {
         return BigDecimal.valueOf(value).setScale(3, RoundingMode.HALF_UP).doubleValue();
-    }
-
-    private BoneScore calculateCompositeScore(Set<SpineVertebra> vertebrae, LumbarSpineData spineData) {
-        double totalBmd = 0.0;
-        double totalT = 0.0;
-        double totalZ = 0.0;
-        int count = 0;
-
-        for (SpineVertebra v : vertebrae) {
-            BoneScore score = spineData.getVertebraScore(v);
-            if (score != null && score.getTScore() != null) {
-                totalT += score.getTScore();
-                if (score.getBmd() != null) totalBmd += score.getBmd();
-                if (score.getZScore() != null) totalZ += score.getZScore();
-                count++;
-            }
-        }
-
-        if (count == 0) return null;
-        double avgBmd = round3(totalBmd / count);
-        double avgT = round1(totalT / count);
-        double avgZ = round1(totalZ / count);
-
-        return BoneScore.of("Calculated Composite", avgBmd, avgT, avgZ);
     }
 }

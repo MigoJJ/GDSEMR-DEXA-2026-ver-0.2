@@ -100,12 +100,150 @@ qsa('[data-order]').forEach(btn=>btn.addEventListener('click',()=>{data.selected
 $('calculate').addEventListener('click',calculate); $('printRecord').addEventListener('click',()=>window.print());
 const treatmentOptionsModal = $('treatmentOptionsModal');
 const treatmentOptionsContent = $('treatmentOptionsContent');
+let treatmentOptionsCache = '';
+
 function closeTreatmentOptions(){ treatmentOptionsModal.hidden = true; }
-function openTreatmentOptions(){
-  const opened = window.open('osteoporosis-treatment-options.docx', '_blank', 'noopener');
-  if(!opened) window.location.href = 'osteoporosis-treatment-options.docx';
+
+function escapeHtml(str) {
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
+
+function formatInline(str) {
+  let s = escapeHtml(str);
+  s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/\*(.+?)\*/g, '<em>$1</em>');
+  s = s.replace(/`(.+?)`/g, '<code style="background:#edf2f7; padding:2px 5px; border-radius:4px; font-family:monospace; font-size:12px;">$1</code>');
+  s = s.replace(/&lt;br\s*\/?&gt;/gi, '<br/>');
+  return s;
+}
+
+function renderMarkdown(md) {
+  const lines = md.split('\n');
+  let html = '';
+  let inTable = false;
+  let inList = false;
+
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i].trim();
+    if (!line) {
+      if (inTable) { html += '</tbody></table></div>'; inTable = false; }
+      if (inList) { html += '</ul>'; inList = false; }
+      continue;
+    }
+
+    if (line === '---' || line === '***') {
+      if (inTable) { html += '</tbody></table></div>'; inTable = false; }
+      if (inList) { html += '</ul>'; inList = false; }
+      html += '<hr style="margin:16px 0; border:none; border-top:1px solid #e2e8f0;"/>';
+      continue;
+    }
+
+    if (line.startsWith('# ')) {
+      html += `<h1 style="font-size:20px; margin:16px 0 8px; color:#1a202c; letter-spacing:-0.02em;">${escapeHtml(line.slice(2))}</h1>`;
+      continue;
+    }
+    if (line.startsWith('## ')) {
+      html += `<h2 style="font-size:16px; margin:18px 0 8px; color:#2b6cb0; border-bottom:1px solid #edf2f7; padding-bottom:5px;">${escapeHtml(line.slice(3))}</h2>`;
+      continue;
+    }
+    if (line.startsWith('### ')) {
+      html += `<h3 style="font-size:14px; margin:14px 0 6px; color:#2d3748;">${escapeHtml(line.slice(4))}</h3>`;
+      continue;
+    }
+
+    if (line.startsWith('> ')) {
+      html += `<blockquote style="margin:10px 0; padding:10px 14px; background:#f7fafc; border-left:4px solid #4299e1; border-radius:4px; font-size:13px; color:#4a5568;">${formatInline(line.slice(2))}</blockquote>`;
+      continue;
+    }
+
+    if (line.startsWith('- ') || line.startsWith('• ')) {
+      if (!inList) { html += '<ul style="padding-left:22px; margin:8px 0; font-size:13px; line-height:1.65;">'; inList = true; }
+      let item = line.replace(/^[-•] /, '');
+      let check = '';
+      if (item.startsWith('[ ] ')) { check = '<span style="color:#718096; font-size:14px;">☐ </span>'; item = item.slice(4); }
+      else if (item.startsWith('[x] ')) { check = '<span style="color:#3182ce; font-size:14px;">☑ </span>'; item = item.slice(4); }
+      html += `<li style="margin-bottom:5px;">${check}${formatInline(item)}</li>`;
+      continue;
+    } else if (inList) {
+      html += '</ul>';
+      inList = false;
+    }
+
+    if (line.startsWith('|') && line.endsWith('|')) {
+      const cells = line.slice(1, -1).split('|').map(c => c.trim());
+      if (cells.every(c => /^:?-+:?$/.test(c))) {
+        continue;
+      }
+      if (!inTable) {
+        inTable = true;
+        html += '<div style="overflow-x:auto; margin:12px 0;"><table style="width:100%; border-collapse:collapse; font-size:12.5px; text-align:left;">';
+        html += '<thead style="background:#edf2f7;"><tr>';
+        cells.forEach(c => html += `<th style="padding:8px 10px; border:1px solid #cbd5e0; font-weight:600; color:#2d3748;">${formatInline(c)}</th>`);
+        html += '</tr></thead><tbody>';
+      } else {
+        html += '<tr>';
+        cells.forEach(c => html += `<td style="padding:7px 10px; border:1px solid #e2e8f0; vertical-align:top; color:#4a5568;">${formatInline(c)}</td>`);
+        html += '</tr>';
+      }
+      continue;
+    } else if (inTable) {
+      html += '</tbody></table></div>';
+      inTable = false;
+    }
+
+    html += `<p style="margin:6px 0; font-size:13px; line-height:1.65; color:#2d3748;">${formatInline(line)}</p>`;
+  }
+
+  if (inTable) html += '</tbody></table></div>';
+  if (inList) html += '</ul>';
+  return html;
+}
+
+async function openTreatmentOptions(){
+  treatmentOptionsModal.hidden = false;
+  $('treatmentOptionsTitle').textContent = '골다공증의 치료 옵션 요약';
+  if (!treatmentOptionsCache) {
+    try {
+      treatmentOptionsContent.innerHTML = '<div style="text-align:center; padding:30px; color:#718096;">치료 옵션 요약을 불러오는 중입니다...</div>';
+      const res = await fetch('osteoporosis-treatment-options.md');
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const md = await res.text();
+      treatmentOptionsCache = renderMarkdown(md);
+      treatmentOptionsContent.innerHTML = treatmentOptionsCache;
+    } catch (err) {
+      console.error(err);
+      treatmentOptionsContent.innerHTML = `<div style="padding:20px; color:#e53e3e;">문서를 불러오지 못했습니다. 상단의 [📥 DOCX 원본 다운로드] 버튼을 이용해 주세요.</div>`;
+    }
+  } else {
+    treatmentOptionsContent.innerHTML = treatmentOptionsCache;
+  }
+}
+
+let indicationsCache = '';
+async function openIndicationsModal(e) {
+  if (e) e.preventDefault();
+  treatmentOptionsModal.hidden = false;
+  $('treatmentOptionsTitle').textContent = '골밀도검사(DXA) 적응증 — 체크리스트';
+  if (!indicationsCache) {
+    try {
+      treatmentOptionsContent.innerHTML = '<div style="text-align:center; padding:30px; color:#718096;">DXA 적응증 체크리스트를 불러오는 중입니다...</div>';
+      const res = await fetch('dxa-indications-checklist.md');
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const md = await res.text();
+      indicationsCache = renderMarkdown(md);
+      treatmentOptionsContent.innerHTML = indicationsCache;
+    } catch (err) {
+      console.error(err);
+      treatmentOptionsContent.innerHTML = `<div style="padding:20px; color:#e53e3e;">문서를 불러오지 못했습니다 (${err.message}).</div>`;
+    }
+  } else {
+    treatmentOptionsContent.innerHTML = indicationsCache;
+  }
+}
+
 $('openTreatmentOptions').addEventListener('click', openTreatmentOptions);
+if ($('openIndicationsBtn')) $('openIndicationsBtn').addEventListener('click', openIndicationsModal);
+if ($('btnOpenIndicationsLink')) $('btnOpenIndicationsLink').addEventListener('click', openIndicationsModal);
 $('closeTreatmentOptions').addEventListener('click', closeTreatmentOptions);
 treatmentOptionsModal.addEventListener('click', (event)=>{ if(event.target === treatmentOptionsModal) closeTreatmentOptions(); });
 $('loadDemo').addEventListener('click',()=>{data={...defaultData,patientId:'DEXA-2026-001',patientName:'홍길동',birthDate:'1960-04-18',sex:'female',menopause:'post',therapy:'oral_bp',egfr:'68',tsh:'1.8',recentFracture:'no',diabetes:'yes',thyroidUnstable:false,ckd:false,baselineDate:'2026-01-12',followupDate:'2026-04-13',pinpBaseline:'62',pinpFollowup:'45',ctxBaseline:'0.48',ctxFollowup:'0.25',balpBaseline:'',balpFollowup:'',tracpBaseline:'',tracpFollowup:'',targetReached:false};writeForm();renderWarnings();renderRecommendation();renderAssessment();renderRecord();save();showPanel('patient');});

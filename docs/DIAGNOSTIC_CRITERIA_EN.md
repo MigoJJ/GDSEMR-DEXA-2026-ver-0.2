@@ -44,31 +44,34 @@ Evaluated using exact `BigDecimal` comparison to eliminate floating-point repres
 
 ---
 
-## 3. Lumbar Spine (AP Spine L1-L4) Adjudication (HIRA Notice No. 2025-132)
+## 3. Lumbar Spine (AP Spine L1-L4) Evaluation (LUMBAR-BASE-01 ~ LUMBAR-REVIEW-01)
 
-Adheres to Korean HIRA Public Notice No. 2025-132 (Effective June 1, 2025).
-Eliminates cherry-picking and attaches device composite rows as reference values.
+Complies with HIRA Notice 2025-132 (effective June 1, 2025) and ISCD 2023 Official Positions.
+Eliminates arbitrary exclusion/cherry-picking and separates HIRA reimbursement evaluation (arithmetic mean) from ISCD clinical diagnosis (device composite row).
+(Refer to `docs/RULES.md` for full formal definitions)
 
-### Core Principles
-1. **Lumbar spine is evaluated by the arithmetic MEAN T-score across 4 levels (L1~L4).**
-2. **At least 2 valid vertebrae are required** (if >= 3 excluded, spine is unusable).
-3. **Vertebrae without documented clinical justifications MUST NOT be excluded.**
-   *(Valid reasons: Fracture, degenerative change, inter-level delta T >= 1.0, implant)*
-4. **Final lumbar evaluation equals the mean T-score of all remaining valid vertebrae.**
-5. **If remaining vertebrae form a contiguous set, the DXA composite row is attached.**
+### Core Rules (Rule IDs)
+1. **Base Site (`LUMBAR-BASE-01`)**: L1–L4 AP Spine measurements form the baseline.
+2. **Minimum Valid Vertebrae (`LUMBAR-MIN-01`)**: At least 2 valid vertebrae required; if ≥ 3 are excluded, the lumbar spine is unusable and diagnosis falls back to femur criteria.
+3. **Discrepancy Check (`LUMBAR-ADJ-01`)**: Adjacent vertebra T-score delta ≥ 1.0 (via exact BigDecimal comparison) triggers review and exclusion candidacy.
+4. **Mandatory Confirmation (`LUMBAR-EXCL-01`)**: Vertebrae are not automatically excluded by discrepancy alone; physician confirmation is required.
+5. **Documented Rationale Required (`LUMBAR-EXCL-02`)**: Exclusion requires both a standardized clinical reason code and descriptive rationale.
+6. **HIRA Reimbursement Mean (`LUMBAR-HIRA-2025`)**: Insurance reimbursement eligibility is based on the arithmetic mean T-score of all valid vertebrae (non-consecutive combinations permitted if ≥ 2).
+7. **ISCD Clinical Diagnosis (`LUMBAR-ISCD-01`)**: Clinical diagnosis prioritizes the device composite row T-score for contiguous vertebrae; non-contiguous combinations use the mean with a clinical warning.
+8. **Review Exclusion (`LUMBAR-REVIEW-01`)**: Vertebrae with missing T-scores or `REQUIRES_REVIEW` confidence level are excluded from automatic evaluation.
 
-| Valid Vertebrae | Excluded | Evaluated T-Score | Device Composite Row Reference |
-|---|---|---|---|
-| **L1, L2, L3, L4** | None (All) | Mean(L1..L4) | Attached: [L1-L4] Composite Row |
-| **L1, L2, L3** | L4 Excluded | Mean(L1..L3) | Attached: [L1-L3] Composite Row |
-| **L2, L3, L4** | L1 Excluded | Mean(L2..L4) | Attached: [L2-L4] Composite Row |
-| **L1, L2** | L3, L4 Excl. | Mean(L1..L2) | Attached: [L1-L2] Composite Row |
-| **L2, L3** | L1, L4 Excl. | Mean(L2..L3) | Attached: [L2-L3] Composite Row |
-| **L3, L4** | L1, L2 Excl. | Mean(L3..L4) | Attached: [L3-L4] Composite Row |
-| **L1, L3 (Non-cont.)** | L2, L4 Excl. | Mean(L1, L3) | No composite row -> HIRA Mean only |
-| **L1, L4 (Non-cont.)** | L2, L3 Excl. | Mean(L1, L4) | No composite row -> HIRA Mean only |
-| **L2, L4 (Non-cont.)** | L1, L3 Excl. | Mean(L2, L4) | No composite row -> HIRA Mean only |
-| **<= 1 Vertebra** | >= 3 Excluded | Spine UNUSABLE | Excluded -> Diagnosis based on hip |
+| Valid Vertebrae | Excluded | HIRA Reimbursement Score | ISCD Clinical Diagnostic Score | Remarks |
+|---|---|---|---|---|
+| **L1, L2, L3, L4** | None (All) | Mean(L1..L4) | Device [L1-L4] Composite Row | Standard 4-level match |
+| **L1, L2, L3** | L4 Excluded | Mean(L1..L3) | Device [L1-L3] Composite Row | Composite row attached |
+| **L2, L3, L4** | L1 Excluded | Mean(L2..L4) | Device [L2-L4] Composite Row | Composite row attached |
+| **L1, L2** | L3, L4 Excl. | Mean(L1..L2) | Device [L1-L2] Composite Row | Contiguous 2-level |
+| **L2, L3** | L1, L4 Excl. | Mean(L2..L3) | Device [L2-L3] Composite Row | Contiguous 2-level |
+| **L3, L4** | L1, L2 Excl. | Mean(L3..L4) | Device [L3-L4] Composite Row | Contiguous 2-level |
+| **L1, L3 (Non-cont.)** | L2, L4 Excl. | Mean(L1, L3) | No composite row (fallback to Mean) | Non-contiguous warning |
+| **L1, L4 (Non-cont.)** | L2, L3 Excl. | Mean(L1, L4) | No composite row (fallback to Mean) | Non-contiguous warning |
+| **L2, L4 (Non-cont.)** | L1, L3 Excl. | Mean(L2, L4) | No composite row (fallback to Mean) | Non-contiguous warning |
+| **<= 1 Vertebra** | >= 3 Excluded | Spine UNUSABLE | Spine UNUSABLE | Fallback to Femur |
 
 ---
 
