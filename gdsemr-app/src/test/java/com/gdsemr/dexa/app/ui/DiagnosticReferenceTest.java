@@ -48,11 +48,24 @@ class DiagnosticReferenceTest {
         String text = DexaMainView.loadReferenceString("/reference/diagnostic-criteria-en.txt");
         assertThat(text).isNotBlank();
         assertThat(text).contains(
-                "Notice No. 2025-132",
+                "HIRA Public Notice No. 2025-132",
                 "SCORE-SEL-01",
                 "WHO-THR-01",
                 "Ward's Triangle",
                 "Denosumab (Prolia)"
+        );
+    }
+
+    @Test
+    void bundledTreatmentOptionsCanBeRead() throws Exception {
+        String text = DexaMainView.loadReferenceString("/reference/osteoporosis-treatment-options.txt");
+        assertThat(text).isNotBlank();
+        assertThat(text).contains(
+                "골다공증 치료 옵션 요약",
+                "위험도 분류가 약제 선택을 결정",
+                "골흡수억제제 (Antiresorptives)",
+                "골형성촉진제 (Anabolics)",
+                "순차 치료 (Sequencing)"
         );
     }
 }

@@ -90,26 +90,34 @@ run-web.bat            # Windows
 
 ## Important Medical Rules
 
-### Lumbar Spine (L1–L4) Validation
-1. **Minimum 2 valid segments** required; if 3+ excluded, entire lumbar result cannot be used
-2. **No arbitrary selection**: Cannot pick only low T-scores. Per HIRA Notice 2025-132 the result is the mean T-score of all valid segments (≥2, non-consecutive allowed); the device's consecutive-segment composite row is attached as reference
-3. **Exclusion allowed when**:
-   - Adjacent segment T-score difference ≥ 1.0
-   - Clinical reason documented (degenerative change, fracture, hardware/artifact)
-4. **Device composite rows** (reference only): L1-L4, L1-L3, L2-L4, L3-L4 depending on exclusions
+> **Single Source of Truth (SSOT)**: All medical and reimbursement rules are formally defined in `docs/RULES.md`. Below is a summary with references to rule IDs.
 
-### Femur Measurement
-- **Criterion site**: Total or Neck (whichever is lower) — Ward's and Trochanter alone are not acceptable
+### 1. Score Selection Basis (SCORE-SEL-01, ZSCORE-LOW-01)
+- Postmenopausal females or males aged ≥ 50: Use T-score (WHO classification).
+- Premenopausal females or males aged < 50: Use Z-score (`Z <= -2.0`: "below the expected range for age", no "Osteoporosis" label).
+- Age ≥ 40 females with unknown menopause status: Marked as `REVIEW` (pending).
 
-### Final Diagnosis (WHO)
+### 2. Lumbar Spine Evaluation (LUMBAR-BASE-01 ~ LUMBAR-REVIEW-01)
+- **Base Site (`LUMBAR-BASE-01`)**: L1–L4 AP Spine measurements.
+- **Minimum Valid Segments (`LUMBAR-MIN-01`)**: At least 2 valid vertebrae required; if 3+ excluded, entire lumbar scan is unusable and femur criteria must be used.
+- **Discrepancy Check (`LUMBAR-ADJ-01`, `LUMBAR-EXCL-01`)**: Adjacent vertebra T-score difference ≥ 1.0 (BigDecimal precision) triggers exclusion candidacy; requires physician confirmation.
+- **Mandatory Documentation (`LUMBAR-EXCL-02`)**: Exclusion requires both a standard reason code and detailed descriptive rationale.
+- **HIRA Reimbursement Value (`LUMBAR-HIRA-2025`)**: Arithmetic mean T-score of all valid segments (non-consecutive segments allowed if ≥2).
+- **ISCD Clinical Diagnosis (`LUMBAR-ISCD-01`)**: Prioritizes device composite row T-score for contiguous segments; non-consecutive segments fallback to mean with warning.
+- **Review Segments (`LUMBAR-REVIEW-01`)**: Segments with missing T-score or `REQUIRES_REVIEW` confidence level are excluded from automatic evaluation.
+
+### 3. Femur Measurement (DIAG-SITE-01)
+- **Criterion site**: Lowest between Femoral Neck and Total Hip (Ward's and Trochanter are excluded).
+
+### 4. WHO Classification (WHO-THR-01)
 - **Normal**: T-score ≥ -1.0
 - **Osteopenia**: -2.5 < T-score < -1.0
 - **Osteoporosis**: T-score ≤ -2.5
 
-### Denosumab Therapy Rules
-- **Injection interval**: 6-month (180-day) spacing; early injection = claim denial
-- **Follow-up scan**: Min 1 year (365 days) after initial treatment, min 6 months after last injection
-- **Insurance decision**: Based on T-score at follow-up, determines coverage continuation or full patient cost
+### 5. Denosumab Therapy Rules (DMAB-INT-01, DMAB-EARLY-01, SCAN-EARLY-01)
+- **Standard Injection Interval**: 180 days (6 months).
+- **Early Injection Tolerance (`DMAB-EARLY-01`)**: Allowed within 28 days early (< 180 days, ≥ 152 days) only with documented clinical rationale.
+- **Follow-up Scan Interval (`SCAN-EARLY-01`)**: Minimum 1 year (365 days) from prior scan and ≥ 180 days from last injection; 28-day early tolerance with documented reason.
 
 ## Data Model
 

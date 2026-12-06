@@ -19,6 +19,7 @@
     <div class="header-actions">
       <button id="btnNewPatient" class="btn btn-secondary" title="신규 환자 - 화면 초기화 및 새 DICOM 검사지 준비">👤 New Patient</button>
       <button id="btnCriteria" class="btn btn-secondary">📖 판독기준</button>
+      <button id="btnTreatmentOptions" class="btn btn-secondary" title="골다공증 치료 옵션 및 순차 치료 지침 요약 열람">💊 치료옵션 요약</button>
       <label class="btn btn-primary file-upload-label">
         📂 DICOM 선택
         <input type="file" id="fileInput" accept=".dcm,application/dicom" style="display:none;">
@@ -181,6 +182,22 @@
           <span class="modal-hint">※ 등폭 글꼴(Monospace) 정렬 표 지원</span>
         </div>
         <textarea id="criteriaContent" class="criteria-textarea" readonly></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- Treatment Options Modal -->
+  <div id="treatmentModal" class="modal-overlay" style="display:none;">
+    <div class="modal-dialog" style="max-width:900px; width:92%;">
+      <div class="modal-header">
+        <h2>💊 골다공증 치료 옵션 요약 (DEXA-Tx Reference)</h2>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <a class="btn btn-sm btn-secondary" href="/btm/osteoporosis-treatment-options.docx" download style="text-decoration:none; font-size:12px;">📥 DOCX 원본 다운로드</a>
+          <button id="btnCloseTreatmentModal" class="modal-close">&times;</button>
+        </div>
+      </div>
+      <div class="modal-body" style="background:#fcfdfd;">
+        <div id="treatmentContent" style="padding:18px 24px; overflow-y:auto; max-height:72vh; font-size:13.5px; line-height:1.7; color:#2d3748;">문서를 불러오는 중입니다...</div>
       </div>
     </div>
   </div>

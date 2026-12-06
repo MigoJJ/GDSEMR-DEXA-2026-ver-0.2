@@ -102,7 +102,9 @@ open-firewall.bat
 
 ## Important Medical Rules
 
-### 1. Score Selection Basis (ISCD 2023 / SCORE-SEL-01)
+> **Single Source of Truth (SSOT)**: All medical and reimbursement rules are formally defined in `docs/RULES.md`. Below is a summary with references to rule IDs.
+
+### 1. Score Selection Basis (SCORE-SEL-01, ZSCORE-LOW-01)
 - **Postmenopausal females** or **males aged ≥ 50**: Use **T-score** (WHO classification applies).
 - **Premenopausal females** or **males aged < 50**: Use **Z-score**:
   - $Z \le -2.0$: *"Below the expected range for age"* (연령 기대치 이하)
@@ -111,26 +113,25 @@ open-firewall.bat
 - **Females aged ≥ 40 without recorded menopause status**, or patients with unknown age/sex: Marked as `REVIEW` (판정 보류). Never default to normal.
 - **Bilateral oophorectomy**: Treated as surgical menopause (T-score criteria applied).
 
-### 2. Lumbar Spine (L1–L4) Validation (HIRA Notice 2025-132)
-1. **Arithmetic Mean Principle**: Final evaluation is based on the arithmetic mean T-score of all valid lumbar segments among L1–L4.
-2. **Minimum Valid Segments**: At least **2 valid vertebrae** are required. If 3 or more are excluded, the entire lumbar scan cannot be used for insurance diagnosis, and femur criteria must be relied upon.
-3. **Non-consecutive Segments**: Segments do not strictly need to be contiguous (e.g., L1+L3 is permitted if L2 is clinically excluded).
-4. **Composite Reference Row**: Continuous device combinations (`L1-L4`, `L1-L3`, `L2-L4`, `L3-L4`) are matched against report composite rows and attached as reference values.
-5. **Mandatory Exclusion Rationale**: Arbitrary exclusion of vertebrae is strictly prohibited. Exclusion is valid only when:
-   - T-score difference between segments is $\ge 1.0$ (`LUMBAR-ADJ-01`), **and/or**
-   - A recognized clinical reason exists (fracture, degenerative change, compression deformity, surgical hardware), **and**
-   - The clinical flag code and detailed descriptive rationale are explicitly documented (`LUMBAR-EXCL-02`).
+### 2. Lumbar Spine Evaluation (LUMBAR-BASE-01 ~ LUMBAR-REVIEW-01)
+- **Base Site (`LUMBAR-BASE-01`)**: L1–L4 AP Spine measurements.
+- **Minimum Valid Segments (`LUMBAR-MIN-01`)**: At least 2 valid vertebrae required; if 3+ excluded, entire lumbar scan is unusable and femur criteria must be relied upon.
+- **Discrepancy Check (`LUMBAR-ADJ-01`, `LUMBAR-EXCL-01`)**: Adjacent vertebra T-score difference ≥ 1.0 (BigDecimal precision) triggers exclusion candidacy; requires physician confirmation.
+- **Mandatory Documentation (`LUMBAR-EXCL-02`)**: Exclusion requires both a standard reason code and detailed descriptive rationale.
+- **HIRA Reimbursement Value (`LUMBAR-HIRA-2025`)**: Arithmetic mean T-score of all valid segments (non-consecutive segments allowed if ≥2).
+- **ISCD Clinical Diagnosis (`LUMBAR-ISCD-01`)**: Prioritizes device composite row T-score for contiguous segments; non-consecutive segments fallback to mean with warning.
+- **Review Segments (`LUMBAR-REVIEW-01`)**: Segments with missing T-score or `REQUIRES_REVIEW` confidence level are excluded from automatic evaluation.
 
 ### 3. Femur Measurement (ISCD 2023 / DIAG-SITE-01)
 - **Criterion Site**: Lowest value between **Femoral Neck** and **Total Hip**.
 - **Excluded Sites**: Standalone Ward's area and Greater Trochanter must never be used for diagnosis.
 
-### 4. WHO Diagnostic Classification (for T-Score)
+### 4. WHO Diagnostic Classification (for T-Score, WHO-THR-01)
 - **Normal**: $T \ge -1.0$
 - **Osteopenia**: $-2.5 < T < -1.0$
 - **Osteoporosis**: $T \le -2.5$
 
-### 5. Denosumab Therapy Rules
+### 5. Denosumab Therapy Rules (DMAB-INT-01, DMAB-EARLY-01, SCAN-EARLY-01)
 - **Standard Injection Interval**: 6 months (180 days). Injections administered earlier than 180 days risk insurance claim denial.
 - **Early Injection Tolerance (`DMAB-EARLY-01`)**: Administering within 28 days early (< 180 days but $\ge 152$ days) is permitted only if a documented clinical rationale is provided.
 - **Follow-up Scan Interval (`SCAN-EARLY-01`)**: Minimum 1 year (365 days) from baseline/prior scan, and at least 6 months after the last injection. Early scan within 28 days is permitted only with documented justification.

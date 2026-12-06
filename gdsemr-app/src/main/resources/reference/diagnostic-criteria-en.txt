@@ -2,11 +2,46 @@
             GDSEMR-DEXA-2026 : Clinical Diagnostic Criteria & Adjudication Algorithms
 ========================================================================================
 
-Effective Date   : 2026-12-03
+Effective Date   : 2026-12-06 (Milestone L Lumbar Consistency Update)
+Reference Source : docs/RULES.md (Single Source of Truth, SSOT)
 Applicable Rules : 
   1. Korean HIRA Public Notice No. 2025-132 (Effective June 1, 2025)
   2. ISCD 2023 Adult Official Positions (International Society for Clinical Densitometry)
   3. WHO 1994 Diagnostic Criteria for Osteoporosis
+
+----------------------------------------------------------------------------------------
+[★ Executive Summary] Clinical Decision Support & Reimbursement Audit Checklist
+----------------------------------------------------------------------------------------
+1. Diagnostic Score Selection (SCORE-SEL-01, ZSCORE-LOW-01)
+   • Male >= 50, Postmenopausal Female, Surgical Menopause (BSO): T-score (WHO classification)
+   • Male < 50, Female < 40, Premenopausal Female: Z-score (comparison to age-matched norms)
+     - Z <= -2.0: 'Below the expected range for age' (review for secondary osteoporosis causes)
+     - Z >  -2.0: 'Within the expected range for age'
+     * Note: Diagnostic label 'Osteoporosis' is NEVER assigned based on Z-score alone.
+   • Female >= 40 with unrecorded menopause status, missing age/sex: Marked as REVIEW (pending).
+
+2. WHO Diagnostic Thresholds & HIRA Drug Eligibility (WHO-THR-01)
+   • Normal      : T-score >= -1.0  (Medication non-covered)
+   • Osteopenia  : -2.5 < T-score < -1.0 (Conditional coverage upon verified fracture history)
+   • Osteoporosis: T-score <= -2.5  (Eligible for National Health Insurance covered therapies)
+   * Evaluated via exact BigDecimal (0.1 scale) comparisons to eliminate IEEE 754 float drift.
+
+3. Lumbar Spine (AP Spine L1-L4) Evaluation (LUMBAR-BASE-01 ~ LUMBAR-REVIEW-01)
+   • Reimbursement Value (HIRA): Evaluated by the arithmetic mean T-score of valid segments (LUMBAR-HIRA-2025).
+   • Clinical Diagnosis (ISCD) : Prioritizes device composite row T-score for contiguous segments (LUMBAR-ISCD-01).
+   • Minimum 2 Segments Rule   : At least 2 valid segments required (if >= 3 excluded, spine is unusable).
+   • Non-contiguous Permitted  : Combinations like L1+L3, L1+L4 are recognized for HIRA arithmetic mean.
+   • Discrepancy & Anti-Gaming : Adjacent delta T >= 1.0 triggers review; discrepancy exclusion without delta >= 1.0 is rejected.
+   • Review Segments Excluded  : Segments with missing T-score or REQUIRES_REVIEW are excluded from automatic mean.
+
+4. Proximal Femur (Hip) Evaluation (ISCD 2023 / DIAG-SITE-01)
+   • Official Sites: Lowest score between Femoral Neck and Total Hip.
+   • Excluded Sites: Standalone Ward's area and Greater Trochanter are strictly ineligible for reimbursement.
+
+5. Denosumab (Prolia) & Scan Intervals (DMAB-INT-01, DMAB-EARLY-01, SCAN-EARLY-01)
+   • Injection Spacing: 180 days (6 months). Early administration < 180 days risks denial.
+     - 28-day early window: Permitted only with mandatory documented clinical justification.
+   • DEXA Follow-up   : Minimum 365 days (1 year) from prior scan, and >= 180 days post-injection.
 
 ----------------------------------------------------------------------------------------
 [1. Diagnostic Score Selection Algorithm (T-Score vs Z-Score) (SCORE-SEL-01)]
@@ -48,39 +83,43 @@ Evaluated using exact BigDecimal comparison to eliminate floating-point represen
 +----------------------------+-----------------------------+-------------------------------------------+
 
 ----------------------------------------------------------------------------------------
-[3. Lumbar Spine (AP Spine L1-L4) Adjudication (HIRA Notice No. 2025-132)]
+[3. Lumbar Spine (AP Spine L1-L4) Evaluation (LUMBAR-BASE-01 ~ LUMBAR-REVIEW-01)]
 ----------------------------------------------------------------------------------------
-Adheres to Korean HIRA Public Notice No. 2025-132 (Effective June 1, 2025).
-Eliminates cherry-picking and attaches device composite rows as reference values.
+Complies with HIRA Notice 2025-132 (effective June 1, 2025) and ISCD 2023 Official Positions.
+Eliminates cherry-picking and separates HIRA reimbursement evaluation (arithmetic mean) from 
+ISCD clinical diagnosis (device composite row).
 
 +--------------------------------------------------------------------------------------+
-| Core Principles of HIRA Public Notice No. 2025-132                                   |
-| 1. Lumbar spine is evaluated by the arithmetic MEAN T-score across 4 levels (L1~L4).  |
-| 2. At least 2 valid vertebrae are required (if >= 3 excluded, spine is unusable).    |
-| 3. Vertebrae without documented clinical justifications MUST NOT be excluded.        |
-|    * Valid reasons: Fracture, degenerative change, inter-level delta T >= 1.0, implant|
-| 4. Final lumbar evaluation equals the mean T-score of all remaining valid vertebrae. |
-| 5. If remaining vertebrae form a contiguous set, the DXA composite row is attached. |
+| Core Principles of HIRA Public Notice No. 2025-132 & ISCD 2023                       |
+| 1. Base Region (LUMBAR-BASE-01): L1-L4 AP Spine measurements are the primary basis.  |
+| 2. Minimum Segments (LUMBAR-MIN-01): At least 2 valid vertebrae required.            |
+| 3. Adjacent Delta (LUMBAR-ADJ-01): Adjacent delta T >= 1.0 (BigDecimal) triggers flag.|
+| 4. Anti-Gaming (LUMBAR-EXCL-01): Delta without adjacent >= 1.0 evidence is rejected.  |
+| 5. Mandatory Detail (LUMBAR-EXCL-02): Standard reason code + detail notes mandatory. |
+| 6. HIRA Reimbursement (LUMBAR-HIRA-2025): Arithmetic mean T-score across valid levels. |
+| 7. ISCD Clinical Diagnosis (LUMBAR-ISCD-01): Device composite row T prioritised.     |
+| 8. Review Exclusion (LUMBAR-REVIEW-01): Missing T or REQUIRES_REVIEW segments excl.  |
 +--------------------------------------------------------------------------------------+
 
 +--------------------+---------------+--------------------+------------------------------------+
-| Valid Vertebrae    | Excluded      | Evaluated T-Score  | Device Composite Row Reference     |
+| Valid Vertebrae    | Excluded      | HIRA Reimbursement | ISCD Clinical Diagnostic Score     |
 +--------------------+---------------+--------------------+------------------------------------+
-| L1, L2, L3, L4     | None (All)    | Mean(L1..L4)       | Attached: [L1-L4] Composite Row    |
-| L1, L2, L3         | L4 Excluded   | Mean(L1..L3)       | Attached: [L1-L3] Composite Row    |
-| L2, L3, L4         | L1 Excluded   | Mean(L2..L4)       | Attached: [L2-L4] Composite Row    |
-| L1, L2             | L3, L4 Excl.  | Mean(L1..L2)       | Attached: [L1-L2] Composite Row    |
-| L2, L3             | L1, L4 Excl.  | Mean(L2..L3)       | Attached: [L2-L3] Composite Row    |
-| L3, L4             | L1, L2 Excl.  | Mean(L3..L4)       | Attached: [L3-L4] Composite Row    |
-| L1, L3 (Non-cont.) | L2, L4 Excl.  | Mean(L1, L3)       | No composite row -> HIRA Mean only |
-| L1, L4 (Non-cont.) | L2, L3 Excl.  | Mean(L1, L4)       | No composite row -> HIRA Mean only |
-| L2, L4 (Non-cont.) | L1, L3 Excl.  | Mean(L2, L4)       | No composite row -> HIRA Mean only |
-| <= 1 Vertebra      | >= 3 Excluded | Spine UNUSABLE     | Excluded -> Diagnosis based on hip |
+| L1, L2, L3, L4     | None (All)    | Mean(L1..L4)       | Device [L1-L4] Composite Row       |
+| L1, L2, L3         | L4 Excluded   | Mean(L1..L3)       | Device [L1-L3] Composite Row       |
+| L2, L3, L4         | L1 Excluded   | Mean(L2..L4)       | Device [L2-L4] Composite Row       |
+| L1, L2             | L3, L4 Excl.  | Mean(L1..L2)       | Device [L1-L2] Composite Row       |
+| L2, L3             | L1, L4 Excl.  | Mean(L2..L3)       | Device [L2-L3] Composite Row       |
+| L3, L4             | L1, L2 Excl.  | Mean(L3..L4)       | Device [L3-L4] Composite Row       |
+| L1, L3 (Non-cont.) | L2, L4 Excl.  | Mean(L1, L3)       | Fallback to Mean (Non-cont. alert) |
+| L1, L4 (Non-cont.) | L2, L3 Excl.  | Mean(L1, L4)       | Fallback to Mean (Non-cont. alert) |
+| L2, L4 (Non-cont.) | L1, L3 Excl.  | Mean(L2, L4)       | Fallback to Mean (Non-cont. alert) |
+| <= 1 Vertebra      | >= 3 Excluded | Spine UNUSABLE     | Spine Unusable -> Fallback to Hip  |
 +--------------------+---------------+--------------------+------------------------------------+
 
-* Exclusion Prerequisites:
+* Exclusion Prerequisites & Monitoring:
   - Exclusion flags without non-empty detail notes are REJECTED (LUMBAR-EXCL-02).
-  - Inter-vertebra T-score discrepancy >= 1.0 triggers an automatic review warning (LUMBAR-ADJ-01).
+  - T_SCORE_DISCREPANCY exclusion requires verified adjacent delta T >= 1.0 (anti-cherry-picking).
+  - Discrepancy between arithmetic mean T and composite row T >= 0.2 triggers audit notification.
 
 ----------------------------------------------------------------------------------------
 [4. Femur (Hip) Adjudication Algorithm (DIAG-SITE-01)]
@@ -99,7 +138,7 @@ Evaluates proximal femur regions according to HIRA reimbursement and ISCD guidel
 ----------------------------------------------------------------------------------------
 [5. Overall Diagnosis & Audit Adjudication (Worst-Site Selection)]
 ----------------------------------------------------------------------------------------
-1. Compare Lumbar Spine evaluation (Mean T-score) with Femur evaluation (Lowest Neck/Total).
+1. Compare Lumbar Spine evaluation (ISCD clinical diagnostic & HIRA mean) with Femur evaluation.
 2. The lower (more severe) T-score is designated as the 'Worst T-score' (Final Diagnosis).
 3. If Lumbar Spine is unusable (>= 3 vertebrae excluded), Femur is used as the sole standard.
 4. If Worst T-score <= -2.5 on recognized diagnostic sites, HIRA reimbursement is approved.

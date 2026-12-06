@@ -125,6 +125,9 @@ public class DexaMainView extends BorderPane {
         Button criteriaBtn = new Button("📖 판독기준");
         criteriaBtn.setOnAction(e -> handleOpenDiagnosticCriteria());
 
+        Button treatmentBtn = new Button("💊 치료 옵션");
+        treatmentBtn.setOnAction(e -> handleOpenTreatmentOptions());
+
         Button openPdfBtn = new Button("📂 DICOM 검사지 선택");
         openPdfBtn.setOnAction(e -> handleOpenFile());
 
@@ -142,7 +145,7 @@ public class DexaMainView extends BorderPane {
         saveEmrBtn.getStyleClass().add("save-action");
         saveEmrBtn.setOnAction(e -> handleSaveToEmr());
 
-        toolBar.getChildren().addAll(title, subtitle, spacer, newPatientBtn, criteriaBtn, openPdfBtn, reloadYayBtn, copyReportBtn, saveEmrBtn);
+        toolBar.getChildren().addAll(title, subtitle, spacer, newPatientBtn, criteriaBtn, treatmentBtn, openPdfBtn, reloadYayBtn, copyReportBtn, saveEmrBtn);
 
         // Patient / Exam Banner
         HBox banner = new HBox(20);
@@ -427,6 +430,9 @@ public class DexaMainView extends BorderPane {
         Button referenceButton = new Button("📖 판독기준");
         referenceButton.setOnAction(e -> handleOpenDiagnosticCriteria());
 
+        Button treatmentButton = new Button("💊 치료 옵션");
+        treatmentButton.setOnAction(e -> handleOpenTreatmentOptions());
+
         Button followUpButton = new Button("Follow-up 추적 일정");
         followUpButton.setOnAction(e -> handleOpenFollowUp());
 
@@ -434,8 +440,29 @@ public class DexaMainView extends BorderPane {
         quitButton.setOnAction(e -> stage.fireEvent(
                 new javafx.stage.WindowEvent(stage, javafx.stage.WindowEvent.WINDOW_CLOSE_REQUEST)));
 
-        statusBar.getChildren().addAll(statusLabel, spacer, referenceButton, followUpButton, quitButton);
+        statusBar.getChildren().addAll(statusLabel, spacer, referenceButton, treatmentButton, followUpButton, quitButton);
         return statusBar;
+    }
+
+    private void handleOpenTreatmentOptions() {
+        try (InputStream input = DexaMainView.class.getResourceAsStream("/reference/osteoporosis-treatment-options.txt")) {
+            if (input == null) throw new IOException("치료 옵션 문서를 찾을 수 없습니다.");
+            TextArea viewer = new TextArea(new String(input.readAllBytes(), StandardCharsets.UTF_8));
+            viewer.setEditable(false);
+            viewer.setWrapText(true);
+            viewer.setPrefSize(840, 640);
+            viewer.setStyle("-fx-font-family: monospace; -fx-font-size: 13px;");
+
+            Dialog<Void> dialog = new Dialog<>();
+            dialog.initOwner(stage);
+            dialog.setTitle("골다공증 치료 옵션 요약 (DEXA-Tx Reference)");
+            dialog.setHeaderText("내분비(당뇨병·갑상선) 외래 골다공증 치료 옵션 요약 · 처방 전 최신 고시 확인 필요");
+            dialog.getDialogPane().setContent(viewer);
+            dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+            dialog.showAndWait();
+        } catch (IOException e) {
+            showAlert("문서 열기 실패", "골다공증 치료 옵션 요약 문서를 읽을 수 없습니다.\n" + e.getMessage());
+        }
     }
 
     private void openProliaInLibreOffice() {

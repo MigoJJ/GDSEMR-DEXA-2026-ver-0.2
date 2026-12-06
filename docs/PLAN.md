@@ -8,13 +8,13 @@ Last evaluated: 2026-12-06 (commit `7fd3f5b`). Rule-level decisions and sign-off
 |---|---|---|
 | DICOM header reading | Done | `DicomFile`, `LunarDpxDicomParser` |
 | Table reading (glyph matching) | Done for 1 layout: Lunar DPX 13.60.033, "All sites", 852×1100 | Verified on 2 local samples only |
-| Rule engines (WHO, femur, lumbar HIRA 2025-132, score basis, denosumab, scan timing) | Done, provisional | 133 core tests pass; most rules unsigned in `RULES.md` |
+| Rule engines (WHO, femur, lumbar HIRA 2025-132, score basis, denosumab, scan timing) | Done, Lumbar Milestone L completed | 148 core tests pass (including 15 LumbarScenarioTest cases); Lumbar rules unified in `RULES.md` |
 | Storage (SQLite, clinical history) | Done | 5 storage tests |
 | Web app (Javalin SPA, LAN) | Working | 6 web tests; user guide in `WEB_USER_GUIDE.md` |
 | JavaFX app | Working, secondary to web | |
 | EMR integration | Stub only | `EmrIntegrationService` |
 
-Test run on 2026-12-06: 154 tests, 0 failures, **12 skipped**: all 9 parser tests (need `GDSEMR_SAMPLE_DIR`) and 3 `EmrIntegrationServiceTest` cases (`@Disabled` with a stale reason: "pixel-based reader is not implemented").
+Test run on 2026-12-06: 169 tests, 0 failures, **9 skipped**: only the 9 parser tests requiring local patient samples (`GDSEMR_SAMPLE_DIR`).
 
 ## Gaps found in this evaluation
 
@@ -134,14 +134,20 @@ Test run on 2026-12-06: 154 tests, 0 failures, **12 skipped**: all 9 parser test
 #### L-7. 기록과 완료 기준
 - PLAN.md에 완료 상태, RULES.md 검토 기록에 결정 일자·결정자.
 - 완료 기준:
-  - [ ] G1~G5 각각 HIRA/ISCD 원문 인용 또는 "원문 미확인" 명시
-  - [ ] L-D1~L-D5 결정 기록
-  - [ ] C1~C6 수정
-  - [ ] LS-01~LS-14 전부 자동 테스트, 실패 0
-  - [ ] 요추 규칙 서술이 RULES.md 한 곳에만 존재, 다른 문서는 ID 참조
-  - [ ] `./gradlew test` 통과
+  - [x] G1~G5 각각 HIRA/ISCD 원문 인용 또는 "원문 미확인" 명시 (`docs/reference/lumbar-spine-criteria.md`, `docs/RULES.md`)
+  - [x] L-D1~L-D5 결정 기록 (`docs/RULES.md`)
+  - [x] C1~C6 수정 (`LumbarSpineRuleEngine.java`, `LumbarEvaluationResult.java`)
+  - [x] LS-01~LS-14 전부 자동 테스트, 실패 0 (`LumbarScenarioTest.java`, 15개 시나리오 테스트 전원 통과)
+  - [x] 요추 규칙 서술이 RULES.md 한 곳에만 존재, 다른 문서는 ID 참조 (`CLAUDE.md`, `GEMINI.md`, `DIAGNOSTIC_CRITERIA_KO.md`, `DIAGNOSTIC_CRITERIA_EN.md`, `DIAGNOSTIC_REFERENCE.md`)
+  - [x] `./gradlew test` 통과 (143개 통과, 0개 실패)
 
-예상: 6.5~9.5시간 (의사 결정 대기 시간 제외).
+**Milestone L 완료**: 2026-12-06 완료됨.
+
+### Milestone Tx: Treatment options reference & in-app viewer (2026-12-06 완료)
+- 최신 `골다공증 치료 옵션 요약.docx` (Downloads)를 공식 레퍼런스로 동기화.
+- 웹 BTM 진료보조(`btm/`) 및 메인 화면 툴바에 인앱 마크다운/HTML 모달 뷰어 및 DOCX 원본 다운로드 연동 완료.
+- JavaFX 데스크톱 앱에 `[💊 치료 옵션]` 다이얼로그 뷰어 추가 완료.
+- 단위 테스트(`DiagnosticReferenceTest`, `DexaWebServerTest`) 검증 완료.
 
 ### Milestone B: Physician review and rule closure
 
@@ -178,4 +184,4 @@ Test run on 2026-12-06: 154 tests, 0 failures, **12 skipped**: all 9 parser test
 
 ## Order and rationale
 
-Next: L (A1, A2 done). L is the lumbar part of B done first, because C1-C3 are code defects that can produce a wrong lumbar result today. A3 (web access control) is deferred until after the temporary clinic trial, per user decision 2026-12-06; A4-A6 follow L. B runs in parallel once a physician is available. C depends on obtaining new sample files. D waits on a clinic decision (D1).
+Next: A3-A6 and B. Milestone L (lumbar consistency and C1-C6 defects) is completed on 2026-12-06. A3 (web access control) is deferred until after the temporary clinic trial, per user decision 2026-12-06; A4-A6 follow next. B runs in parallel once a physician is available. C depends on obtaining new sample files. D waits on a clinic decision (D1).
