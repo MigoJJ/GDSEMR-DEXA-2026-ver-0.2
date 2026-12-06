@@ -119,4 +119,20 @@ class TherapyScheduleRulesTest {
         List<String> issuesCompliant = checker.validateDenosumabInjectionInterval(prev, prev.plusDays(180), false);
         assertThat(issuesCompliant).isEmpty();
     }
+
+    @Test
+    @DisplayName("Early-scan reason is checked on the CURRENT scan: a reason on the previous scan must not suppress the alert")
+    void testEarlyScanReasonOnPreviousScanDoesNotSuppressAlert() {
+        LocalDate prevScanDate = LocalDate.of(2025, 12, 1);
+        LocalDate currentScanDate = LocalDate.of(2026, 11, 16); // 350 days: 15 days early, within 28-day window
+
+        List<TherapyScheduleRules.TherapyLogEntry> logs = List.of(
+                new TherapyScheduleRules.TherapyLogEntry(TherapyScheduleRules.EventType.DXA_SCAN, prevScanDate, null, true, "이전 검사 조기 사유")
+        );
+
+        TherapyScheduleRules.ScheduleCheckResult result = checker.evaluateScanSchedule(currentScanDate, logs);
+
+        assertThat(result.followupIntervalCompliant()).isFalse();
+        assertThat(result.claimRiskAlerts()).anyMatch(a -> a.contains("4주 이내 조기검사 사유가 진료기록지에 기재되었는지 확인하세요"));
+    }
 }

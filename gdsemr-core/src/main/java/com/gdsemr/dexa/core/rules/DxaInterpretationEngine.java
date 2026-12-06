@@ -159,9 +159,16 @@ public class DxaInterpretationEngine {
         ScoreBasisRules.Decision basis = scoreBasisRules.evaluate(scanData.getPatient());
         diagnosis.setScoreBasis(basis);
         if (basis.basis() == ScoreBasisRules.Basis.WHO_T_SCORE && worstT != null) {
+            // WHO class uses the clinical (ISCD) worst T.
             WhoClassification classification = whoRuleEngine.classify(worstT);
             diagnosis.setWhoClassification(classification);
-            boolean isEligible = worstT <= -2.5; // 다334가 및 골다공증 치료제 급여 기준 (T-score <= -2.5)
+
+            // Reimbursement uses the HIRA basis (LUMBAR-HIRA-2025): spine arithmetic mean, never the composite row.
+            Double spineHiraT = lumbarResult.isSpineUsable() ? lumbarResult.getMeanTScore() : null;
+            Double hiraWorstT = (spineHiraT != null && femurT != null) ? Math.min(spineHiraT, femurT)
+                    : (spineHiraT != null ? spineHiraT : femurT);
+            diagnosis.setHiraReimbursementTScore(hiraWorstT);
+            boolean isEligible = hiraWorstT != null && hiraWorstT <= -2.5; // 골다공증 치료제 급여 기준 (T-score <= -2.5)
             diagnosis.setHiraReimbursementEligible(isEligible);
         } else if (basis.basis() == ScoreBasisRules.Basis.Z_SCORE_AGE_RANGE) {
             addZScoreSummary(diagnosis, lumbarResult, scanData.getFemur());
@@ -266,9 +273,13 @@ public class DxaInterpretationEngine {
         if (l.getSelectedScore() != null) {
             String scopeLabel = l.getEvaluatedScope() != null ? l.getEvaluatedScope()
                     : (l.getSelectedCombination() != null ? l.getSelectedCombination().getLabel() : "유효 분절");
-            sb.append(String.format("   => 요추 심사 평가치 (%s): BMD %.3f g/cm², T-score %.1f (심평원 공고 제2025-132호 평균)\n",
+            // HIRA (심사) values: arithmetic mean of valid segments (LUMBAR-HIRA-2025)
+            sb.append(String.format("   => 요추 심사 평가치 (%s): BMD %.3f g/cm², T-score %.1f (심평원 공고 제2025-132호 산술평균)\n",
                     scopeLabel,
-                    l.getSelectedScore().getBmd() != null ? l.getSelectedScore().getBmd() : 0.0,
+                    l.getMeanBmd() != null ? l.getMeanBmd() : 0.0,
+                    l.getMeanTScore() != null ? l.getMeanTScore() : 0.0));
+            // Clinical (ISCD) value used for WHO classification (LUMBAR-ISCD-01)
+            sb.append(String.format("      [요추 임상 진단 T (ISCD)]: %.1f\n",
                     l.getSelectedScore().getTScore() != null ? l.getSelectedScore().getTScore() : 0.0));
             if (l.getReferenceCompositeScore() != null && l.getSelectedCombination() != null) {
                 sb.append(String.format("      [장비 복합 행 참고치 (%s)]: BMD %.3f g/cm², T-score %.1f, Z-score %.1f\n",
@@ -340,14 +351,15 @@ public class DxaInterpretationEngine {
             sb.append("▶ 급여 인정 여부 : 판정 보류 (의사 확인 필요)\n");
         } else {
             sb.append("▶ 판정 기준: T-score (WHO)\n");
-            sb.append(String.format("▶ 최저 골밀도 부위: %s (T-score: %.1f, BMD: %.3f g/cm²)\n",
+            sb.append(String.format("▶ 최저 골밀도 부위: %s (임상 T-score: %.1f, BMD: %.3f g/cm²)\n",
                     diag.getWorstRegion(),
                     diag.getWorstTScore() != null ? diag.getWorstTScore() : 0.0,
                     diag.getWorstBmd() != null ? diag.getWorstBmd() : 0.0));
             sb.append(String.format("▶ WHO 진단 분류  : %s\n",
                     diag.getWhoClassification() != null ? diag.getWhoClassification().getKoreanLabel() : "-"));
-            sb.append(String.format("▶ 급여 인정 여부 : %s\n",
-                    diag.isHiraReimbursementEligible() ? "보험 급여 인정 (T-score ≤ -2.5)" : "선별/비급여 대상 (T-score > -2.5)"));
+            sb.append(String.format("▶ 급여 인정 여부 : %s (심평원 기준 T-score: %s)\n",
+                    diag.isHiraReimbursementEligible() ? "보험 급여 인정 (T-score ≤ -2.5)" : "선별/비급여 대상 (T-score > -2.5)",
+                    diag.getHiraReimbursementTScore() != null ? String.format("%.1f", diag.getHiraReimbursementTScore()) : "-"));
         }
 
         if (d != null && (d.getLastAdministrationDate() != null || (d.getTimelineSummary() != null && !d.getTimelineSummary().isEmpty()))) {

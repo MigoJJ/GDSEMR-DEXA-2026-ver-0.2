@@ -330,4 +330,21 @@ class LumbarScenarioTest {
         assertThat(result.isCutRiskAlert()).isTrue();
         assertThat(result.getWarnings()).anyMatch(w -> w.contains("L2 분절은 인접 분절 간 T-score 편차 >= 1.0 근거가 없어 편차 사유로 배제할 수 없습니다"));
     }
+
+    @Test
+    @DisplayName("LS-15 [LUMBAR-ADJ-01, C2 회귀]: 원값 편차 0.95(예: -1.00 vs -1.95)는 반올림으로 1.0이 되지 않으므로 편차 경고 없음")
+    void testLS15_SubThresholdGapNotInflatedByRounding() {
+        LumbarSpineData spine = new LumbarSpineData();
+        // Raw gaps: L1-L2 0.95, L1-L3 0.95, L1-L4 0.90, L2-L4 0.05, L3-L4 0.05, L2-L3 0.00 -> all < 1.0
+        spine.setVertebraScore(SpineVertebra.L1, BoneScore.of("L1", 0.8, -1.00, -0.5));
+        spine.setVertebraScore(SpineVertebra.L2, BoneScore.of("L2", 0.8, -1.95, -0.5));
+        spine.setVertebraScore(SpineVertebra.L3, BoneScore.of("L3", 0.8, -1.95, -0.5));
+        spine.setVertebraScore(SpineVertebra.L4, BoneScore.of("L4", 0.8, -1.90, -0.5));
+
+        LumbarEvaluationResult result = engine.evaluate(spine, null);
+
+        assertThat(result.isSpineUsable()).isTrue();
+        assertThat(result.getWarnings()).noneMatch(w -> w.contains("편차"));
+        assertThat(result.getExcludedVertebrae()).isEmpty();
+    }
 }
