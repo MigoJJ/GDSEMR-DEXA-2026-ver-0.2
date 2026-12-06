@@ -13,6 +13,7 @@ public class OverallDxaDiagnosis {
     private Double worstBmd;
     private String worstRegion;
     private boolean hiraReimbursementEligible; // T-score <= -2.5 for osteoporosis reimbursement
+    private Double hiraReimbursementTScore;    // HIRA basis: min(spine arithmetic mean, femur)
     private LumbarEvaluationResult lumbarEvaluation;
     private FemurEvaluationResult femurEvaluation;
     private DenosumabEvaluationResult denosumabEvaluation;
@@ -64,6 +65,19 @@ public class OverallDxaDiagnosis {
 
     public void setHiraReimbursementEligible(boolean hiraReimbursementEligible) {
         this.hiraReimbursementEligible = hiraReimbursementEligible;
+    }
+
+    /**
+     * The T-score actually used for the HIRA reimbursement decision: the lower of the HIRA spine
+     * arithmetic mean (LUMBAR-HIRA-2025) and the femur site. Kept separate from worstTScore, which is the
+     * clinical (ISCD) value used for WHO classification.
+     */
+    public Double getHiraReimbursementTScore() {
+        return hiraReimbursementTScore;
+    }
+
+    public void setHiraReimbursementTScore(Double hiraReimbursementTScore) {
+        this.hiraReimbursementTScore = hiraReimbursementTScore;
     }
 
     public LumbarEvaluationResult getLumbarEvaluation() {

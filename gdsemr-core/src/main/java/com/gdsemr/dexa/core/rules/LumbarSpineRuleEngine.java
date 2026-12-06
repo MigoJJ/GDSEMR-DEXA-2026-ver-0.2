@@ -94,9 +94,9 @@ public class LumbarSpineRuleEngine {
                 Double tA = spineData.getVertebraScore(a).getTScore();
                 Double tB = spineData.getVertebraScore(b).getTScore();
                 if (tA != null && tB != null) {
-                    BigDecimal bdA = BigDecimal.valueOf(tA).setScale(1, RoundingMode.HALF_UP);
-                    BigDecimal bdB = BigDecimal.valueOf(tB).setScale(1, RoundingMode.HALF_UP);
-                    BigDecimal diff = bdA.subtract(bdB).abs();
+                    // Compare the raw values: rounding each T to 0.1 before subtracting
+                    // turns a true 0.95 gap (e.g. -1.00 vs -1.95) into a false 1.0.
+                    BigDecimal diff = BigDecimal.valueOf(tA).subtract(BigDecimal.valueOf(tB)).abs();
 
                     boolean isAdjacent = Math.abs(a.ordinal() - b.ordinal()) == 1;
 
@@ -239,13 +239,18 @@ public class LumbarSpineRuleEngine {
                 ? compositeRowScore.getBmd() : meanBmd;
         Double finalZ = (compositeRowScore != null && compositeRowScore.getZScore() != null)
                 ? compositeRowScore.getZScore() : meanZ;
-        BoneScore selectedScore = BoneScore.of(evaluatedScope, finalBmd, meanT, finalZ);
-        result.setSelectedScore(selectedScore); // Maintain backward compatibility for selectedScore
+        // Clinical (ISCD, LUMBAR-ISCD-01) T: the device composite row T when present, otherwise the mean (fallback).
+        // selectedScore is the clinical path, so its T is the clinical T. The HIRA arithmetic mean stays in
+        // meanTScore / meanScore for reimbursement and reporting (L-D3).
+        Double clinicalT = (compositeRowScore != null && compositeRowScore.getTScore() != null)
+                ? compositeRowScore.getTScore() : meanT;
+        BoneScore selectedScore = BoneScore.of(evaluatedScope, finalBmd, clinicalT, finalZ);
+        result.setSelectedScore(selectedScore);
 
         // ISCD clinical diagnostic score prioritizes device composite row
         BoneScore clinicalDiagnosticScore = (compositeRowScore != null) ? compositeRowScore : meanScore;
         result.setClinicalDiagnosticScore(clinicalDiagnosticScore);
-        result.setClinicalTScore(clinicalDiagnosticScore != null ? clinicalDiagnosticScore.getTScore() : null);
+        result.setClinicalTScore(clinicalT);
 
         // L-D5 / LS-13: Warning when discrepancy between meanT and composite row T >= 0.2
         if (compositeRowScore != null && compositeRowScore.getTScore() != null && meanT != null) {

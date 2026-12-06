@@ -48,8 +48,8 @@ class HiraNotice2025132Test {
         assertThat(result.getExcludedVertebrae()).containsExactlyInAnyOrder(SpineVertebra.L3, SpineVertebra.L4);
 
         // Arithmetic mean: (-2.4 + -2.1) / 2 = -2.25 -> rounded to 1 decimal place = -2.3
-        assertThat(result.getMeanTScore()).isEqualTo(-2.3);
-        assertThat(result.getSelectedScore().getTScore()).isEqualTo(-2.3);
+        assertThat(result.getMeanTScore()).isEqualTo(-2.3);              // HIRA arithmetic mean (reimbursement)
+        assertThat(result.getSelectedScore().getTScore()).isEqualTo(-2.2); // clinical T = composite row (WHO path)
 
         // Attached device composite row L1-L2 (-2.2) is preserved as reference
         assertThat(result.getSelectedCombination()).isEqualTo(SpineCombination.L1_L2);
@@ -158,6 +158,47 @@ class HiraNotice2025132Test {
     }
 
     @Test
+    @DisplayName("임상 진단(WHO)은 복합 행 T, 급여 판정은 심평원 산술평균 T를 사용하며 두 값이 분리되어 보고됨")
+    void testClinicalWhoUsesCompositeWhileReimbursementUsesHiraMean() {
+        DxaScanData scanData = new DxaScanData();
+
+        PatientInfo patient = new PatientInfo();
+        patient.setPatientId("PT-10002");
+        patient.setAgeYears(68.0);
+        patient.setSex("F");
+        patient.setPostmenopausal(true);
+        scanData.setPatient(patient);
+
+        // Valid mean of L1-L4 = (-2.4 - 2.2 - 2.1 - 2.5) / 4 = -2.3 (HIRA), composite row L1-L4 = -2.7 (clinical)
+        LumbarSpineData spine = new LumbarSpineData();
+        spine.setVertebraScore(SpineVertebra.L1, BoneScore.of("L1", 0.800, -2.4, -0.7));
+        spine.setVertebraScore(SpineVertebra.L2, BoneScore.of("L2", 0.850, -2.2, -0.6));
+        spine.setVertebraScore(SpineVertebra.L3, BoneScore.of("L3", 0.860, -2.1, -0.5));
+        spine.setVertebraScore(SpineVertebra.L4, BoneScore.of("L4", 0.820, -2.5, -0.8));
+        spine.setCombinationScore(SpineCombination.L1_L4, BoneScore.of("L1-L4", 0.840, -2.7, -0.9));
+        scanData.setLumbarSpine(spine);
+
+        FemurData femur = new FemurData();
+        femur.setNeck(BoneScore.of("Neck", 0.700, -2.0, -0.6));
+        femur.setTotal(BoneScore.of("Total", 0.760, -2.0, -0.5));
+        scanData.setFemur(femur);
+
+        OverallDxaDiagnosis diagnosis = interpretationEngine.interpret(scanData, null, null, LocalDate.now());
+
+        // Clinical path: composite T -2.7 drives WHO class and worst T
+        assertThat(diagnosis.getLumbarEvaluation().getSelectedScore().getTScore()).isEqualTo(-2.7);
+        assertThat(diagnosis.getLumbarEvaluation().getClinicalTScore()).isEqualTo(-2.7);
+        assertThat(diagnosis.getWorstTScore()).isEqualTo(-2.7);
+        assertThat(diagnosis.getWhoClassification()).isEqualTo(WhoClassification.OSTEOPOROSIS);
+
+        // HIRA path: arithmetic mean -2.3 is kept and used for reimbursement (femur -2.0 is higher)
+        assertThat(diagnosis.getLumbarEvaluation().getMeanTScore()).isEqualTo(-2.3);
+        assertThat(diagnosis.getHiraReimbursementTScore()).isEqualTo(-2.3);
+        assertThat(diagnosis.isHiraReimbursementEligible()).isFalse();
+        assertThat(diagnosis.getDraftReportText()).contains("심평원 기준 T-score: -2.3");
+    }
+
+    @Test
     @DisplayName("소견서(Draft Report)에 심평원 공고 제2025-132호 평균값과 장비 복합 행 참고치가 모두 출력됨")
     void testDraftReportContainsBothHiraMeanAndCompositeReference() {
         DxaScanData scanData = new DxaScanData();
@@ -197,7 +238,8 @@ class HiraNotice2025132Test {
         OverallDxaDiagnosis diagnosis = interpretationEngine.interpret(scanData, flags, null, LocalDate.now());
 
         String report = diagnosis.getDraftReportText();
-        assertThat(report).contains("요추 심사 평가치 (L1-L3): BMD 0.864 g/cm², T-score -2.2 (심평원 공고 제2025-132호 평균)");
+        assertThat(report).contains("요추 심사 평가치 (L1-L3): BMD 0.864 g/cm², T-score -2.2 (심평원 공고 제2025-132호 산술평균)");
+        assertThat(report).contains("[요추 임상 진단 T (ISCD)]: -2.2");
         assertThat(report).contains("[장비 복합 행 참고치 (L1-L3)]: BMD 0.864 g/cm², T-score -2.2");
         assertThat(report).contains("L4[압박 골절 (Compression Fracture) (L4 압박골절 소견)]");
     }

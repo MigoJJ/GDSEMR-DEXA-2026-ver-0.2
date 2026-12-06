@@ -9,11 +9,12 @@ import java.util.Objects;
 
 public class TherapyScheduleRules {
 
-    public static final int DENOSUMAB_INTERVAL_DAYS = 180;          // 약 6개월 기준
-    public static final int DENOSUMAB_EARLY_WINDOW_DAYS = 28;       // 불가피한 사유 시 4주(28일) 범위 내 조기투여 기준
-    public static final int BMD_FOLLOWUP_INTERVAL_DAYS = 365;       // 골밀도 추적검사 원칙 1년(365일)
-    public static final int BMD_EARLY_WINDOW_DAYS = 28;             // 불가피한 조기 검사 4주(28일) 이내 기준
-    public static final int POST_DENOSUMAB_EVAL_DAYS = 180;         // 마지막 데노수맙 투여일로부터 6개월 경과 기준
+    // Single source of truth for the day counts lives in DenosumabRuleEngine (the rule path used by the pipeline).
+    public static final int DENOSUMAB_INTERVAL_DAYS = DenosumabRuleEngine.DENOSUMAB_INTERVAL_DAYS;   // 약 6개월 기준
+    public static final int DENOSUMAB_EARLY_WINDOW_DAYS = DenosumabRuleEngine.EARLY_WINDOW_DAYS;     // 불가피한 사유 시 4주(28일) 조기투여 기준
+    public static final int BMD_FOLLOWUP_INTERVAL_DAYS = DenosumabRuleEngine.DXA_FOLLOWUP_INTERVAL_DAYS; // 골밀도 추적검사 원칙 1년(365일)
+    public static final int BMD_EARLY_WINDOW_DAYS = DenosumabRuleEngine.EARLY_WINDOW_DAYS;         // 불가피한 조기 검사 4주(28일) 이내 기준
+    public static final int POST_DENOSUMAB_EVAL_DAYS = DenosumabRuleEngine.DENOSUMAB_INTERVAL_DAYS; // 마지막 데노수맙 투여일로부터 6개월 경과 기준
 
     public enum EventType {
         DXA_SCAN,
@@ -71,9 +72,12 @@ public class TherapyScheduleRules {
             if (daysSincePrevScan < BMD_FOLLOWUP_INTERVAL_DAYS) {
                 long daysEarly = BMD_FOLLOWUP_INTERVAL_DAYS - daysSincePrevScan;
                 if (daysEarly <= BMD_EARLY_WINDOW_DAYS) {
-                    if (!prevScan.earlyReasonNoted() && logs.stream()
-                            .filter(l -> l.eventType() == EventType.DXA_SCAN && currentScanDate.equals(l.eventDate()))
-                            .noneMatch(TherapyLogEntry::earlyReasonNoted)) {
+                    // The reason must be documented on the CURRENT scan, not on the previous one.
+                    boolean currentReasonNoted = logs.stream()
+                            .anyMatch(l -> l.eventType() == EventType.DXA_SCAN
+                                    && currentScanDate.equals(l.eventDate())
+                                    && l.earlyReasonNoted());
+                    if (!currentReasonNoted) {
                         scanIntervalOk = false;
                         alerts.add(String.format(
                                 "골밀도 추적검사가 이전 검사(%s)보다 %d일 조기(%d일 경과) 시행되었습니다. 4주 이내 조기검사 사유가 진료기록지에 기재되었는지 확인하세요.",

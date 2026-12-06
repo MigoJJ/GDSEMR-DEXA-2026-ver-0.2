@@ -569,7 +569,7 @@
     } else if (diag.hiraReimbursementEligible) {
       cardReimbursement.classList.add('badge-hira-eligible');
       valReimbursement.textContent = '✅ 급여 인정 (Eligible)';
-      valReimbursementSub.textContent = `기준 충족: T ${diag.worstTScore} ≤ -2.5`;
+      valReimbursementSub.textContent = `기준 충족: 심평원 T ${fmtScore(diag.hiraReimbursementTScore)} ≤ -2.5`;
     } else {
       cardReimbursement.classList.add('badge-hira-ineligible');
       valReimbursement.textContent = '❌ 비급여 / 전액본인부담';
