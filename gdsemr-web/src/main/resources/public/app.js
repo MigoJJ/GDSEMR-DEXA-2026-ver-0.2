@@ -14,6 +14,7 @@
   const dropZone = document.getElementById('dropZone');
   const btnNewPatient = document.getElementById('btnNewPatient');
   const btnCriteria = document.getElementById('btnCriteria');
+  const btnIndications = document.getElementById('btnIndications');
   const btnTreatmentOptions = document.getElementById('btnTreatmentOptions');
   const btnPrescriptionAssist = document.getElementById('btnPrescriptionAssist');
   const btnCopyReport = document.getElementById('btnCopyReport');
@@ -66,6 +67,10 @@
   const criteriaContent = document.getElementById('criteriaContent');
   const btnCopyCriteria = document.getElementById('btnCopyCriteria');
   const btnDownloadCriteria = document.getElementById('btnDownloadCriteria');
+  const indicationsModal = document.getElementById('indicationsModal');
+  const btnCloseIndicationsModal = document.getElementById('btnCloseIndicationsModal');
+  const indicationsContent = document.getElementById('indicationsContent');
+  let indicationsCache = '';
   const treatmentModal = document.getElementById('treatmentModal');
   const btnCloseTreatmentModal = document.getElementById('btnCloseTreatmentModal');
   const treatmentContent = document.getElementById('treatmentContent');
@@ -125,12 +130,21 @@
     btnCloseModal.addEventListener('click', () => criteriaModal.style.display = 'none');
     window.addEventListener('click', (e) => {
       if (e.target === criteriaModal) criteriaModal.style.display = 'none';
+      if (e.target === indicationsModal) indicationsModal.style.display = 'none';
       if (e.target === treatmentModal) treatmentModal.style.display = 'none';
     });
     tabKo.addEventListener('click', () => switchCriteriaTab('ko'));
     tabEn.addEventListener('click', () => switchCriteriaTab('en'));
     btnCopyCriteria.addEventListener('click', copyCriteria);
     btnDownloadCriteria.addEventListener('click', downloadCriteria);
+
+    // Indications Checklist Modal
+    if (btnIndications) {
+      btnIndications.addEventListener('click', openIndicationsModal);
+    }
+    if (btnCloseIndicationsModal) {
+      btnCloseIndicationsModal.addEventListener('click', () => indicationsModal.style.display = 'none');
+    }
 
     // Treatment Options Modal
     if (btnTreatmentOptions) {
@@ -687,6 +701,26 @@
     a.click();
     URL.revokeObjectURL(a.href);
     showToast('판독 기준 텍스트 파일이 다운로드되었습니다.');
+  }
+
+  // Indications Checklist Modal Functions
+  async function openIndicationsModal() {
+    indicationsModal.style.display = 'flex';
+    if (!indicationsCache) {
+      indicationsContent.innerHTML = '<div style="text-align:center; padding:30px; color:#718096;">골밀도검사 적응증 체크리스트를 불러오는 중입니다...</div>';
+      try {
+        const res = await fetch('/dxa-indications-checklist.md');
+        if (!res.ok) throw new Error('문서를 불러오지 못했습니다 (HTTP ' + res.status + ')');
+        const md = await res.text();
+        indicationsCache = renderTreatmentMarkdown(md);
+        indicationsContent.innerHTML = indicationsCache;
+      } catch (err) {
+        console.error(err);
+        indicationsContent.innerHTML = `<div style="padding:20px; color:#e53e3e;">문서를 불러오지 못했습니다 (${err.message}).</div>`;
+      }
+    } else {
+      indicationsContent.innerHTML = indicationsCache;
+    }
   }
 
   // Treatment Options Modal Functions

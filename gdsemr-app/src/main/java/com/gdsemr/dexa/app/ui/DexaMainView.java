@@ -125,6 +125,9 @@ public class DexaMainView extends BorderPane {
         Button criteriaBtn = new Button("📖 판독기준");
         criteriaBtn.setOnAction(e -> handleOpenDiagnosticCriteria());
 
+        Button indicationsBtn = new Button("📋 DXA 적응증");
+        indicationsBtn.setOnAction(e -> handleOpenDxaIndications());
+
         Button treatmentBtn = new Button("💊 치료 옵션");
         treatmentBtn.setOnAction(e -> handleOpenTreatmentOptions());
 
@@ -145,7 +148,7 @@ public class DexaMainView extends BorderPane {
         saveEmrBtn.getStyleClass().add("save-action");
         saveEmrBtn.setOnAction(e -> handleSaveToEmr());
 
-        toolBar.getChildren().addAll(title, subtitle, spacer, newPatientBtn, criteriaBtn, treatmentBtn, openPdfBtn, reloadYayBtn, copyReportBtn, saveEmrBtn);
+        toolBar.getChildren().addAll(title, subtitle, spacer, newPatientBtn, criteriaBtn, indicationsBtn, treatmentBtn, openPdfBtn, reloadYayBtn, copyReportBtn, saveEmrBtn);
 
         // Patient / Exam Banner
         HBox banner = new HBox(20);
@@ -430,6 +433,9 @@ public class DexaMainView extends BorderPane {
         Button referenceButton = new Button("📖 판독기준");
         referenceButton.setOnAction(e -> handleOpenDiagnosticCriteria());
 
+        Button indicationsButton = new Button("📋 DXA 적응증");
+        indicationsButton.setOnAction(e -> handleOpenDxaIndications());
+
         Button treatmentButton = new Button("💊 치료 옵션");
         treatmentButton.setOnAction(e -> handleOpenTreatmentOptions());
 
@@ -440,8 +446,29 @@ public class DexaMainView extends BorderPane {
         quitButton.setOnAction(e -> stage.fireEvent(
                 new javafx.stage.WindowEvent(stage, javafx.stage.WindowEvent.WINDOW_CLOSE_REQUEST)));
 
-        statusBar.getChildren().addAll(statusLabel, spacer, referenceButton, treatmentButton, followUpButton, quitButton);
+        statusBar.getChildren().addAll(statusLabel, spacer, referenceButton, indicationsButton, treatmentButton, followUpButton, quitButton);
         return statusBar;
+    }
+
+    private void handleOpenDxaIndications() {
+        try (InputStream input = DexaMainView.class.getResourceAsStream("/reference/dxa-indications-checklist.txt")) {
+            if (input == null) throw new IOException("DXA 적응증 체크리스트 문서를 찾을 수 없습니다.");
+            TextArea viewer = new TextArea(new String(input.readAllBytes(), StandardCharsets.UTF_8));
+            viewer.setEditable(false);
+            viewer.setWrapText(true);
+            viewer.setPrefSize(840, 640);
+            viewer.setStyle("-fx-font-family: monospace; -fx-font-size: 13px;");
+
+            Dialog<Void> dialog = new Dialog<>();
+            dialog.initOwner(stage);
+            dialog.setTitle("골밀도검사(DXA) 적응증 — 체크리스트");
+            dialog.setHeaderText("내분비(당뇨병·갑상선) 외래 DXA 임상·급여 적응증 체크리스트 · 급여 사유 진료기록 필수");
+            dialog.getDialogPane().setContent(viewer);
+            dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+            dialog.showAndWait();
+        } catch (IOException e) {
+            showAlert("문서 열기 실패", "골밀도검사 적응증 체크리스트 문서를 읽을 수 없습니다.\n" + e.getMessage());
+        }
     }
 
     private void handleOpenTreatmentOptions() {

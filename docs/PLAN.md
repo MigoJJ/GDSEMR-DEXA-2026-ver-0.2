@@ -149,6 +149,12 @@ Test run on 2026-12-06: 169 tests, 0 failures, **9 skipped**: only the 9 parser 
 - JavaFX 데스크톱 앱에 `[💊 치료 옵션]` 다이얼로그 뷰어 추가 완료.
 - 단위 테스트(`DiagnosticReferenceTest`, `DexaWebServerTest`) 검증 완료.
 
+### Milestone Ind: DXA indications checklist reference & in-app viewer (2026-12-06 완료)
+- 내분비 전문의용 `골밀도검사(DXA) 적응증 — 체크리스트` 레퍼런스 문서(ISCD 2023, USPSTF 2025, 복지부 고시 제2019-28호 반영) 생성.
+- 웹 메인 툴바(`[📋 DXA 적응증]`) 및 BTM 레퍼런스 패널에 인앱 모달 뷰어 연동.
+- JavaFX 데스크톱 앱 상단 툴바 및 하단 상태바에 `[📋 DXA 적응증]` 다이얼로그 뷰어 구현.
+- 단위 테스트(`DiagnosticReferenceTest`, `DexaWebServerTest`) 검증 완료 (172개 통과).
+
 ### Milestone B: Physician review and rule closure
 
 | # | Task | Done when |

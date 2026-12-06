@@ -201,6 +201,7 @@ function renderMarkdown(md) {
 
 async function openTreatmentOptions(){
   treatmentOptionsModal.hidden = false;
+  $('treatmentOptionsTitle').textContent = '골다공증의 치료 옵션 요약';
   if (!treatmentOptionsCache) {
     try {
       treatmentOptionsContent.innerHTML = '<div style="text-align:center; padding:30px; color:#718096;">치료 옵션 요약을 불러오는 중입니다...</div>';
@@ -217,7 +218,32 @@ async function openTreatmentOptions(){
     treatmentOptionsContent.innerHTML = treatmentOptionsCache;
   }
 }
+
+let indicationsCache = '';
+async function openIndicationsModal(e) {
+  if (e) e.preventDefault();
+  treatmentOptionsModal.hidden = false;
+  $('treatmentOptionsTitle').textContent = '골밀도검사(DXA) 적응증 — 체크리스트';
+  if (!indicationsCache) {
+    try {
+      treatmentOptionsContent.innerHTML = '<div style="text-align:center; padding:30px; color:#718096;">DXA 적응증 체크리스트를 불러오는 중입니다...</div>';
+      const res = await fetch('dxa-indications-checklist.md');
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const md = await res.text();
+      indicationsCache = renderMarkdown(md);
+      treatmentOptionsContent.innerHTML = indicationsCache;
+    } catch (err) {
+      console.error(err);
+      treatmentOptionsContent.innerHTML = `<div style="padding:20px; color:#e53e3e;">문서를 불러오지 못했습니다 (${err.message}).</div>`;
+    }
+  } else {
+    treatmentOptionsContent.innerHTML = indicationsCache;
+  }
+}
+
 $('openTreatmentOptions').addEventListener('click', openTreatmentOptions);
+if ($('openIndicationsBtn')) $('openIndicationsBtn').addEventListener('click', openIndicationsModal);
+if ($('btnOpenIndicationsLink')) $('btnOpenIndicationsLink').addEventListener('click', openIndicationsModal);
 $('closeTreatmentOptions').addEventListener('click', closeTreatmentOptions);
 treatmentOptionsModal.addEventListener('click', (event)=>{ if(event.target === treatmentOptionsModal) closeTreatmentOptions(); });
 $('loadDemo').addEventListener('click',()=>{data={...defaultData,patientId:'DEXA-2026-001',patientName:'홍길동',birthDate:'1960-04-18',sex:'female',menopause:'post',therapy:'oral_bp',egfr:'68',tsh:'1.8',recentFracture:'no',diabetes:'yes',thyroidUnstable:false,ckd:false,baselineDate:'2026-01-12',followupDate:'2026-04-13',pinpBaseline:'62',pinpFollowup:'45',ctxBaseline:'0.48',ctxFollowup:'0.25',balpBaseline:'',balpFollowup:'',tracpBaseline:'',tracpFollowup:'',targetReached:false};writeForm();renderWarnings();renderRecommendation();renderAssessment();renderRecord();save();showPanel('patient');});

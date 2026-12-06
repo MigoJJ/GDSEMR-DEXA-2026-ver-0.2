@@ -141,6 +141,24 @@ class DexaWebServerTest {
     }
 
     @Test
+    @DisplayName("GET /dxa-indications-checklist.md serves screening & reimbursement checklist")
+    void testIndicationsChecklistStaticServing() throws Exception {
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(baseUrl + "/dxa-indications-checklist.md"))
+                .GET()
+                .build();
+        HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
+        assertThat(resp.statusCode()).isEqualTo(200);
+        assertThat(resp.body()).contains(
+                "골밀도검사(DXA) 적응증 — 체크리스트",
+                "임상 적응증 (ISCD 2023)",
+                "골 소실 관련 질환·약물",
+                "국내 급여 대상",
+                "급여 횟수·간격"
+        );
+    }
+
+    @Test
     @DisplayName("POST /api/dexa/interpret performs real-time HIRA 2025-132 evaluation")
     void testInterpretEndpoint() throws Exception {
         DxaScanData scanData = createSampleScanData();
