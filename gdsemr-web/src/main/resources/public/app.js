@@ -525,10 +525,24 @@
   function updateDiagnosisView(diag) {
     if (!diag) return;
 
+    // Score basis (SCORE-SEL-01): T-score (WHO) vs Z-score (age range) vs review pending
+    const basis = diag.scoreBasis ? diag.scoreBasis.basis : null;
+    const isZBasis = basis === 'Z_SCORE_AGE_RANGE';
+    const isReviewBasis = basis === 'REVIEW_REQUIRED';
+    const fmtScore = (v) => (v != null ? v.toFixed(1) : '-');
+
     // 1. WHO Badge
     const who = diag.whoClassification || 'NORMAL';
     cardWho.className = 'badge-card';
-    if (who.includes('OSTEOPOROSIS')) {
+    if (isZBasis) {
+      cardWho.classList.add('badge-hira-ineligible');
+      valWhoClassification.textContent = 'WHO 분류 미적용';
+      valWorstScoreDetail.textContent = `Worst Z: ${fmtScore(diag.worstZScore)} (${diag.worstZRegion || '-'})`;
+    } else if (isReviewBasis) {
+      cardWho.classList.add('badge-hira-ineligible');
+      valWhoClassification.textContent = '판정 보류';
+      valWorstScoreDetail.textContent = diag.scoreBasis.reason || '의사 확인 필요';
+    } else if (who.includes('OSTEOPOROSIS')) {
       cardWho.classList.add('badge-who-osteoporosis');
       valWhoClassification.textContent = '골다공증 (Osteoporosis)';
     } else if (who.includes('OSTEOPENIA')) {
@@ -538,11 +552,21 @@
       cardWho.classList.add('badge-who-normal');
       valWhoClassification.textContent = '정상 (Normal)';
     }
-    valWorstScoreDetail.textContent = `Worst T: ${diag.worstTScore != null ? diag.worstTScore.toFixed(1) : '-'} (${diag.worstRegion || '-'})`;
+    if (!isZBasis && !isReviewBasis) {
+      valWorstScoreDetail.textContent = `Worst T: ${fmtScore(diag.worstTScore)} (${diag.worstRegion || '-'})`;
+    }
 
     // 2. Reimbursement Badge
     cardReimbursement.className = 'badge-card';
-    if (diag.hiraReimbursementEligible) {
+    if (isZBasis) {
+      cardReimbursement.classList.add('badge-hira-ineligible');
+      valReimbursement.textContent = '해당 없음 (Z-score 기준)';
+      valReimbursementSub.textContent = 'T-score 급여 기준 비적용 · 의사 확인 필요';
+    } else if (isReviewBasis) {
+      cardReimbursement.classList.add('badge-hira-ineligible');
+      valReimbursement.textContent = '판정 보류';
+      valReimbursementSub.textContent = '판정 기준 확정 후 재평가 필요';
+    } else if (diag.hiraReimbursementEligible) {
       cardReimbursement.classList.add('badge-hira-eligible');
       valReimbursement.textContent = '✅ 급여 인정 (Eligible)';
       valReimbursementSub.textContent = `기준 충족: T ${diag.worstTScore} ≤ -2.5`;
