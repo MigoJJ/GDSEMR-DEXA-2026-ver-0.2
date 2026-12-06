@@ -101,8 +101,10 @@ final class DicomFile {
     }
 
     private Charset charset() {
-        String name = string(SPECIFIC_CHARACTER_SET);
-        if (name == null) return Charset.forName(DEFAULT_CHARSET);
+        // Specific Character Set itself is always ASCII; decoding it via string() would recurse forever.
+        byte[] raw = elements.get(SPECIFIC_CHARACTER_SET);
+        String name = raw == null ? "" : new String(raw, StandardCharsets.US_ASCII).replace("\0", "").strip();
+        if (name.isEmpty()) return Charset.forName(DEFAULT_CHARSET);
         return switch (name) {
             case "ISO_IR 192" -> StandardCharsets.UTF_8;
             case "ISO_IR 100" -> StandardCharsets.ISO_8859_1;

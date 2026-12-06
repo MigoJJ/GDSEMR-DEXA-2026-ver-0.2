@@ -826,7 +826,7 @@ public class DexaMainView extends BorderPane {
     public void loadFile(File file) {
         try {
             statusLabel.setText("DICOM 파싱 중: " + file.getName() + "...");
-            this.currentScanData = emrService.loadAndParsePdf(file);
+            this.currentScanData = emrService.loadAndParseDicom(file);
             resetClinicalHistoryInputs();
             showWarningOnNextInterpret = true;
             updateViewWithScanData();

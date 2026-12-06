@@ -41,11 +41,11 @@ public class EmrIntegrationService {
     }
 
     /**
-     * Parses a DEXA PDF report file into raw and normalized DxaScanData.
+     * Parses a DEXA DICOM report file into DxaScanData.
      */
-    public DxaScanData loadAndParsePdf(File pdfFile) throws Exception {
-        logger.info("Parsing DEXA report: {}", pdfFile.getAbsolutePath());
-        return parser.parse(pdfFile);
+    public DxaScanData loadAndParseDicom(File dicomFile) throws Exception {
+        logger.info("Parsing DEXA report: {}", dicomFile.getAbsolutePath());
+        return parser.parse(dicomFile);
     }
 
     /**
